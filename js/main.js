@@ -1,21 +1,26 @@
 // Entry point: loads the data, builds the map and runs the render loop.
-import { S, $, calm, RV } from './state.js';
+import { S, $, calm, RV, MY } from './state.js';
 import { scene, camera, renderer, controls, U, ease } from './scene.js';
-import { select, setView, setFocus, setYear, loadThumbsInView } from './ui.js';
+import { select, setView, setFocus, setYear, loadThumbsInView, syncRide } from './ui.js';
 import './search.js';
 import './controls.js';
 import { build } from './map.js';
 import { glowing } from './state.js';
 import { applyIdea } from './idea.js';
 
-// The river and voice are optional: loaded after everything above, and a failure in either only
-// turns that feature off (the River button and the mic hide), never the map.
+// The star river, the mycelium, the guide and voice are optional: loaded after everything above, and a
+// failure in any of them only turns that feature off (its View button or the mic hides), never the map.
 RV.ready = import('./river.js').then((m) => (RV.m = m)).catch((e) => {
   console.error('River mode unavailable:', e); document.body.classList.add('no-river'); return null;
 });
+MY.ready = import('./mycelium.js').then((m) => (MY.m = m)).catch((e) => {
+  console.error('Mycelium view unavailable:', e); document.body.classList.add('no-mycelium'); return null;
+});
+import('./guide.js').catch((e) => console.error('Guide unavailable:', e));
 import('./voice.js').catch((e) => { console.error('Voice unavailable:', e); $('mic').hidden = true; });
 
-let frame = 0;
+const riding = () => { try { return !!(RV.built && RV.m.riding?.()); } catch { return false; } };
+let frame = 0, wasRiding = false, warned = false;
 renderer.setAnimationLoop((now) => {
   if (!calm) U.uTime.value = now / 1000;
   if (S.playing) {
@@ -23,22 +28,27 @@ renderer.setAnimationLoop((now) => {
     if (yv >= S.maxYear) { S.playing = null; $('play').textContent = '▶'; }
     $('year').value = Math.min(yv, S.maxYear); setYear(Math.min(yv, S.maxYear));
   }
+  const ride = S.mode === 'river' && riding();   // while riding, river.js moves the camera itself
+  if (ride !== wasRiding) { wasRiding = ride; syncRide(); }
   const tween = S.tween;
-  if (tween) {
+  if (tween && !ride) {
     const k = Math.min(1, (now - tween.t0) / tween.ms), e = ease(k);
     controls.target.lerpVectors(tween.fromT, tween.toT, e); camera.position.lerpVectors(tween.fromE, tween.toE, e);
     if (k >= 1) S.tween = null;
   }
-  controls.update();
+  if (!ride) controls.update();
   if (S.mode === 'forest' && camera.position.y < 1.2) camera.position.y = 1.2;   // stay above the ground
-  if (S.mode === 'river') {
-    if (camera.position.y < 2) camera.position.y = 2;   // stay above the waves (up to ±2 when stormy)
-    if (RV.built) {
+  try {
+    if (S.mode === 'river' && RV.built) {
       RV.m.updateRiver(now / 1000, camera);
-      const p = S.selected >= 0 && RV.m.rpos[S.selected];   // pieces drift, so the ring follows
+      const p = S.selected >= 0 && RV.m.rpos[S.selected];   // pieces may drift, so the ring follows
+      if (p && S.ring?.visible) S.ring.position.copy(p);
+    } else if (S.mode === 'mycelium' && MY.built) {
+      MY.m.updateMycelium(now / 1000, camera);
+      const p = S.selected >= 0 && MY.m.mpos[S.selected];
       if (p && S.ring?.visible) S.ring.position.copy(p);
     }
-  }
+  } catch (e) { if (!warned) { warned = true; console.error('River / mycelium update failed:', e); } }
   if (S.items && ++frame % 30 === 0) loadThumbsInView();   // about twice a second
   if (S.ring?.visible) S.ring.quaternion.copy(camera.quaternion);
   renderer.render(scene, camera);
@@ -52,4 +62,4 @@ fetch('data/items.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw n
     $('err').textContent = `Could not load the map (${e.message}). Run "python3 scripts/build_viewer.py" and open this page through a local server, not as a file.`;
   });
 
-window.__map = { S, scene, camera, controls, U, select, setView, setFocus, applyIdea, get river() { return RV.m; }, get items() { return S.items; }, glowing };   // for the console
+window.__map = { S, scene, camera, controls, U, select, setView, setFocus, applyIdea, get river() { return RV.m; }, get mycelium() { return MY.m; }, get items() { return S.items; }, glowing };   // for the console

@@ -35,7 +35,8 @@
   #menuBtn[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
   #mic:disabled { opacity: .35; cursor: default; background: none; }
   #mic[aria-pressed="true"] { background: var(--fab); color: #fff; }
-  body.no-river [data-view="river"] { display: none; }
+  body.no-river [data-view="river"], body.no-river #rideCtl { display: none !important; }
+  body.no-mycelium [data-view="mycelium"] { display: none; }
   #side { top: calc(var(--t) + 68px * var(--ui)); left: var(--l); width: 300px; max-height: calc((100% - var(--t) - 84px * var(--ui)) / var(--ui)); overflow-y: auto; padding: 14px 14px 12px; display: none; z-index: 2; }
   body.side-open #side { display: block; }
   h1 { margin: 0; font-size: 17px; letter-spacing: .02em; }
@@ -77,15 +78,22 @@
   #tabs { top: var(--t); right: var(--r); padding: 4px; border-radius: 99px; display: none; gap: 2px; }
   #tabs button { min-height: 44px; padding: 0 18px; border-radius: 99px; font-size: 14px; font-weight: 600; }
   #tabs button[aria-pressed="true"] { background: #fff; color: #111; }
-  body.present #tabs { display: flex; }
+  body.present #tabs, body.mode-river #tabs { display: flex; }   /* on the river the switch picks the Loftwork or FabCafe river */
   body.present #time { display: none; }
-  @media (min-width: 761px) { body.present #card { top: calc(var(--t) + 68px * var(--ui)); } }
+  @media (min-width: 761px) { body.present #card, body.mode-river #card { top: calc(var(--t) + 68px * var(--ui)); } }
 
   #time { left: 50%; bottom: var(--b); transform: translateX(-50%) scale(var(--ui)); transform-origin: 50% 100%; display: flex; align-items: center; gap: 12px;
     padding: 8px 16px 8px 10px; border-radius: 99px; width: min(560px, calc(100% - 32px)); }
   #play { width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #111; text-align: center; font-size: 12px; flex: none; }
   #year { flex: 1; accent-color: #fff; min-width: 0; }
   #yearLabel { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; width: 3.2em; text-align: right; }
+  /* Ride the river: only on the river, in the timeline bar. */
+  #rideCtl { display: none; align-items: center; gap: 4px; flex: none; padding-left: 10px; border-left: 1px solid var(--line); }
+  body.mode-river #rideCtl { display: flex; }
+  #rideCtl button { height: 30px; padding: 0 11px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .3); font-size: 12.5px; white-space: nowrap; text-align: center; }
+  #rideCtl button:hover { background: rgba(255, 255, 255, .1); }
+  #ride[aria-pressed="true"] { background: #fff; color: #111; }
+  #rideSpeed { min-width: 44px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
   #card { top: calc(var(--t) + 52px * var(--ui)); right: var(--r); width: 300px; max-height: calc((100% - var(--t) - 52px * var(--ui) - var(--stack) - 12px) / var(--ui)); overflow-y: auto; display: none; }
   #card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 11px 11px 0 0; background: #151924; }
@@ -116,23 +124,23 @@
   #close { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0, 0, 0, .55);
     text-align: center; font-size: 14px; }
 
-  /* The idea bar: only on the river, centred just above the timeline. voice.js wires the input,
-     the ✨ and the key button; idea.js writes the narration line. */
-  #idea { left: 50%; bottom: calc(var(--b) + var(--dock-h) + 8px); transform: translateX(-50%) scale(var(--ui)); transform-origin: 50% 100%;
-    width: min(560px, calc(100% - var(--l) - var(--r))); padding: 6px; border-radius: 14px; display: none; z-index: 3; }
-  body.mode-river #idea { display: block; }
-  #idea .line { display: flex; align-items: center; gap: 4px; }
-  #ideaInput { flex: 1; min-width: 0; height: 40px; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line);
-    background: rgba(0, 0, 0, .35); color: var(--text); font: inherit; font-size: 15px; }
+  /* The guide's corner of the menu: a slim text field for ideas and commands, and a few small toggles. */
+  #ideaInput { width: 100%; height: 36px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line);
+    background: rgba(0, 0, 0, .35); color: var(--text); font: inherit; font-size: 13.5px; }
   #ideaInput::placeholder { color: var(--muted); }
-  #surprise { font-size: 18px; }
-  #claudeKey { width: 36px; color: var(--muted); }
-  #claudeKey svg { width: 17px; height: 17px; }
-  #claudeKey[aria-pressed="true"], #claudeKey.set { color: #e9b44c; }
+  #guideBtns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  #guideBtns button { padding: 3px 9px; border-radius: 99px; font-size: 11.5px; border: 1px solid rgba(255, 255, 255, .22); }
+  #guideBtns button:hover { background: rgba(255, 255, 255, .1); }
+  #guideBtns button[aria-pressed="true"] { background: #fff; color: #111; }
+  #claudeKey.set { border-color: #e9b44c; color: #e9b44c; }
   #surprise[aria-busy="true"] { animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
+  /* One quiet line above the timeline: what the guide says (guide.js, idea.js and voice.js write it). */
+  #narration { position: fixed; left: 50%; bottom: calc(var(--b) + var(--dock-h) + 6px); transform: translateX(-50%) scale(var(--ui)); transform-origin: 50% 100%;
+    width: min(560px, calc(100% - var(--l) - var(--r))); z-index: 3; text-align: center; pointer-events: none;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .95), 0 0 2px rgba(0, 0, 0, .9); }
   /* Shown whenever it has text (voice.js and idea.js both write it); idea.js fades it in and, via .out, away. */
-  #narration { margin: 0; padding: 3px 8px 6px; overflow: hidden; font-style: italic; font-size: 12.5px; color: #c9cede;
+  #narration { margin: 0; padding: 3px 8px 4px; overflow: hidden; font-style: italic; font-size: 12.5px; color: #c9cede;
     transition: opacity .6s ease; white-space: nowrap; text-overflow: ellipsis; }
   #narration:empty { display: none; }
   #narration.in { animation: fadein .6s ease; }
@@ -141,6 +149,7 @@
   #mic.listening { background: rgba(216, 28, 25, .9); color: #fff; animation: micpulse 1.3s ease-in-out infinite; }
   @keyframes micpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(216, 28, 25, .55); } 50% { box-shadow: 0 0 0 7px rgba(216, 28, 25, 0); } }
   @media (prefers-reduced-motion: reduce) { #narration { transition: none; } #narration.in, #surprise[aria-busy="true"], #mic.listening { animation: none; } }
+  body.present #narration { display: none; }
 
   /* The Claude key dialog (built by claude.js). */
   #keyDialog { margin: auto; inset: 0; width: min(420px, calc(100vw - var(--l) - var(--r))); max-height: calc(100dvh - var(--t) - var(--b));
@@ -170,9 +179,12 @@
     #play { width: 44px; height: 44px; }
     #year { height: 44px; }
     #how summary { min-height: 44px; display: flex; align-items: center; }
+    #rideCtl button { height: 44px; }
+    #guideBtns button { min-height: 44px; padding: 0 12px; }
+    #ideaInput { height: 44px; font-size: 16px; }   /* 16 px: no iOS zoom on focus */
   }
 
-  /* Below ~1200 px the centred timeline and idea bar reach under the menu: the menu stops above them. */
+  /* Below ~1200 px the centred timeline and narration reach under the menu: the menu stops above them. */
   @media (min-width: 761px) and (max-width: 1199px) { #side { max-height: calc(100% - var(--t) - 76px - var(--stack)); } }
   @media (max-width: 760px) {
     #bar { width: auto; right: var(--r); }
@@ -182,23 +194,23 @@
       max-height: min(46%, calc(100% - var(--t) - 68px - var(--stack) - 16px)); }
     body.side-open #card { display: none !important; }
     #card img { aspect-ratio: 21 / 9; }
-    #time { width: calc(100% - var(--l) - var(--r)); }
+    #time { width: calc(100% - var(--l) - var(--r)); gap: 8px; padding-right: 10px; }
+    #rideCtl { padding-left: 6px; }
+    #yearLabel { width: 2.6em; font-size: 16px; }
+    /* On the river the Loftwork / FabCafe switch sits under the search bar, since the timeline has the bottom. */
+    body.mode-river:not(.present) #tabs { top: calc(var(--t) + 64px); bottom: auto; }
   }
-  /* Phones and touch screens: the idea bar docks above the timeline, full width, 44 px targets,
-     16 px text so iOS doesn't zoom in, and the narration wraps to two lines at most. */
+  /* Phones and touch screens: the narration wraps to two lines at most. */
   @media (max-width: 760px), (pointer: coarse) {
-    #idea { width: calc(100% - var(--l) - var(--r)); max-width: 640px; }
-    #ideaInput { height: 44px; font-size: 16px; }
-    #surprise, #claudeKey { width: 44px; height: 44px; }
-    #narration:not(:empty) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+    #narration:not(:empty) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; padding-bottom: 0; margin-bottom: 4px; }
     #keyDialog { transform: none; }
   }
   /* Landscape phones: little height, so everything docks tighter and the narration keeps to one line. */
   @media (max-height: 500px) and (pointer: coarse), (max-height: 500px) and (max-width: 960px) {
     :root { --t: max(8px, env(safe-area-inset-top)); --b: max(8px, env(safe-area-inset-bottom)); }
     #time { padding: 2px 12px 2px 6px; width: min(520px, calc(100% - var(--l) - var(--r))); }
-    #idea { bottom: calc(var(--b) + var(--dock-h) + 4px); width: min(520px, calc(100% - var(--l) - var(--r))); padding: 4px; }
-    #narration:not(:empty) { -webkit-line-clamp: 1; line-clamp: 1; padding: 2px 8px 4px; }
+    #narration { bottom: calc(var(--b) + var(--dock-h) + 2px); width: min(520px, calc(100% - var(--l) - var(--r))); }
+    #narration:not(:empty) { -webkit-line-clamp: 1; line-clamp: 1; padding: 2px 8px 0; }
     #side { max-height: calc(100% - var(--t) - 60px - var(--stack) - 8px); }
     #card { top: var(--t); bottom: auto; left: auto; right: var(--r); width: min(320px, 45%); max-height: calc(100% - var(--t) - var(--stack) - 8px); }
     #card img { aspect-ratio: 21 / 9; }
@@ -217,7 +229,7 @@
   <div class="line">
     <button id="menuBtn" class="icon" aria-label="Menu" aria-expanded="false" aria-controls="side" title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <input id="search" type="search" placeholder="Search title, client or tag" autocomplete="off" aria-label="Search the map">
-    <button id="mic" class="icon" aria-pressed="false" aria-label="Speak an idea or a search" title="Speak an idea or a search"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button id="mic" class="icon" aria-pressed="false" aria-label="Speak: ride, search, a year, a view" title="Speak: ride, search, a year, a view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </div>
   <div id="found" aria-live="polite"></div>
 </div>
@@ -228,13 +240,22 @@
   <h2>View</h2>
   <div id="views" class="pills" role="toolbar" aria-label="Views">
     <button data-view="all" aria-pressed="true">Everything</button>
-    <button data-view="river" aria-pressed="false" title="Drift down the Loftwork river — reshape it by voice">River</button>
     <button data-view="loftwork" aria-pressed="false" title="Walk through the Loftwork forest: one grove per domain">Loftwork forest</button>
     <button data-view="fabcafe" aria-pressed="false">FabCafe</button>
+    <button data-view="river" aria-pressed="false" title="A river of stars through time: ride it and hear how the work links up (Loftwork or FabCafe)">Star river</button>
+    <button data-view="mycelium" aria-pressed="false" title="Every grouping as a fungal colony, with hyphae between linked work">Mycelium</button>
     <button id="langView" aria-pressed="false" title="Colour each dot by which languages it exists in">Languages</button>
     <button class="walkBtn" aria-pressed="false" title="Walk from piece to piece: through the current search, base or domain, or else through the pictures">Walk ▸</button>
   </div>
   <button id="presentBtn" aria-pressed="false" title="Hide everything except search and the Loftwork / FabCafe switch">Presentation mode</button>
+  <h2>Guide</h2>
+  <input id="ideaInput" type="text" enterkeyhint="go" autocomplete="off" placeholder="Type a command or an idea — “ride”, “2015”" aria-label="A command or an idea">
+  <div id="guideBtns">
+    <button id="surprise" title="A surprise mood for the star river">✨ Surprise</button>
+    <button id="speakBtn" aria-pressed="false" title="Read the guide's lines aloud">🔊 Speak</button>
+    <button id="talkBtn" aria-pressed="true" title="With a Claude key: Claude links each piece you pass to the ones before">💬 Claude talks</button>
+    <button id="claudeKey" title="Claude API key (stays in this browser)">🔑 Claude key</button>
+  </div>
   <h2 title="Programmes and places Loftwork started that later work keeps building on">Bases</h2>
   <div id="bases"></div>
   <h2>Society domains</h2>
@@ -256,6 +277,9 @@
     <p><b>Languages.</b> The map shows Japanese content. "Languages" (under View in the menu) colours each dot by which versions exist: Japanese only, also in English, also in Traditional Chinese only.</p>
     <p><b>Lines.</b> Faint lines are page links. Strands between columns show how much work the two domains share. Click a dot to see what it links to, work for the same client, and work by the same people.</p>
     <p><b>Trackpad.</b> Two fingers sideways to orbit, up and down to move through the years, pinch to zoom. Click and drag also orbits; Shift + two fingers pans.</p>
+    <p><b>Star river.</b> Every piece is a star in its domain's colour, oldest upstream, newest at the mouth. Press ▶ Ride (or space) to float down it: as you pass a piece its card opens, threads light up to the work it links to, and the guide says how. The Loftwork / FabCafe switch picks the river. Drag or scroll to take over.</p>
+    <p><b>Mycelium.</b> Every grouping as a fungal colony: pieces are nodes, hyphae grow between linked work, and long cords join colonies that share work.</p>
+    <p><b>Voice.</b> Tap the mic and say “ride”, “stop”, “faster”, “tell me about this”, “what's it linked to”, “FabCafe river”, “mycelium”, a year or a search (日本語 too: 乗って, 止まって, 菌糸). Hold it to switch language.</p>
     <p><b>Forest.</b> "Loftwork forest" turns each domain into a grove and each piece into a tree. Taller trunk = older, bigger crown = more weight, round crown = project or event, pointed = finding or news. The oldest work stands in the middle of each grove. Pick a domain to walk to its grove.</p>
     <p><b>Touch.</b> One finger looks around, two fingers walk (swipe up to go forward, sideways to step aside), pinch to zoom. Tap a dot or picture to open it.</p>
     <p><b>Mouse.</b> Scroll wheel zooms toward the cursor; drag to orbit. On a trackpad, hold ⌘ while scrolling to zoom the same way.</p>
@@ -271,16 +295,12 @@
   <button id="play" aria-label="Play the timeline">▶</button>
   <input id="year" type="range" step="0.05" aria-label="Show work up to this year">
   <span id="yearLabel"></span>
+  <span id="rideCtl" role="group" aria-label="Ride the river">
+    <button id="ride" aria-pressed="false" title="Ride down the river (space)">▶ Ride</button>
+    <button id="rideSpeed" title="Ride speed" aria-label="Ride speed">1×</button>
+  </span>
 </div>
-
-<div id="idea" class="panel" role="group" aria-label="Reshape the river">
-  <p id="narration" aria-live="polite"></p>
-  <div class="line">
-    <input id="ideaInput" type="text" enterkeyhint="go" autocomplete="off" placeholder="Speak or type an idea — “stormy night ocean”" aria-label="An idea for the river">
-    <button id="surprise" class="icon" aria-label="Surprise me" title="Surprise me">✨</button>
-    <button id="claudeKey" class="icon" aria-label="Claude API key" title="Claude API key (stays in this browser)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg></button>
-  </div>
-</div>
+<p id="narration" aria-live="polite"></p>
 
 <div id="card" class="panel" aria-live="polite"></div>
 <div id="tip" class="panel"></div>

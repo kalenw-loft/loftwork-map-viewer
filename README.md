@@ -8,20 +8,40 @@ This repository holds only the static viewer (`index.html`, `data/items.json`, `
 
 Trackpad: two fingers sideways orbit, up and down move through the years, pinch zooms toward the cursor, Shift + two fingers pans.
 
-## River mode
+## Star river
 
-"River" (in the menu under View, or open the page with `?view=river`) turns the archive into the Loftwork river: every piece is a cluster of Gaussian splats drifting downstream through time, oldest upstream, newest at the mouth, where the river opens into the ocean. The year slider, type filters and search work there as on the map; click a cluster to open its card.
+"Star river" (in the menu under View, or open the page with `?view=river`) turns the archive into a river of fine star points flowing through time: oldest work upstream, newest at the mouth. Every piece is a brighter star in its domain's colour, in lanes by domain, with faint star dust streaming along the current. The year slider, type filters and search work there as on the map; click a star to open its card.
 
-The idea bar at the bottom (river mode only) reshapes the scene. Speak with the mic button in the search bar, or type and press Enter:
+There are two rivers: the **Loftwork river** and the **FabCafe river** (lanes by city). On the river, the Loftwork / FabCafe switch at the top right picks one; `?view=fabcafe-river` opens the FabCafe river directly.
 
-- **Places:** "go to the river", "ocean", "forest", "map" (also 川へ, 海, 森, 地図)
-- **Time:** "show me 2016", "year 2012", "2015年"
-- **Search:** "search FabCafe", "take me to the FabCafe pieces"
-- **Mood:** "calmer", "stormier", "dawn", "dusk", "night", "noon", or anything freer, like "stormy night ocean" or "a quiet misty morning"
-- **✨** asks for a surprise mood.
+### Riding
 
-Short commands are understood in the browser. Anything else goes to Claude if you've added a key, or otherwise to a small offline idea generator, so the bar always does something.
+Press **▶ Ride** in the timeline bar (or the space bar) to float down the river; the speed button cycles 0.5× / 1× / 2×. Any drag, scroll or touch hands the camera back to you. As you pass a piece:
+
+- its card opens (without flying anywhere),
+- thin threads light up from it to the work it is linked to — linked pages, the same client, the same people, shared themes — even far up- or downstream,
+- the guide says one quiet line above the timeline, built from the data, e.g. “2015 · FabCafe Tokyo — Website renewal. Linked: 3 with the same client, 2 people in common with ‘…’”. Links to the pieces you just passed come first.
+
+With a Claude key and **💬 Claude talks** on (the default), Claude replaces that line with one spoken-style sentence connecting the piece to the last few you passed (one request at a time, using a small, fast model; dropped if you have already moved on). **🔊 Speak** in the menu reads the lines aloud with the browser's own speech (off by default; Japanese lines in a Japanese voice).
+
+## Mycelium
+
+"Mycelium" (`?view=mycelium`) is an alternate view of all the groupings: every domain, and FabCafe, is a fungal colony; pieces are nodes, hyphae grow between linked work and toward each colony's core, and a few long cords join colonies that share work. It grows in with the year slider. Picking a domain flies to its colony.
+
+## Voice and commands
+
+Tap the mic in the search bar and speak (hold it to switch 日本語 ⇄ English), or type in the Guide field in the menu and press Enter:
+
+- **Ride:** “ride”, “stop”, “faster”, “slower” (乗って, 止まって, 速く, 遅く)
+- **Guide:** “tell me about this” (これは何), “what's it linked to” (何とつながってる)
+- **Places:** “FabCafe river”, “Loftwork river”, “river”, “mycelium” / “fungi” (菌糸), “forest”, “map”
+- **Time:** “show me 2016”, “year 2012”, “2015年”
+- **Search:** “search FabCafe”, “take me to the FabCafe pieces”
+- **Mood of the river:** “calmer”, “livelier”, “more stars”, “fewer stars”, “dusk”, “night”, or anything freer, like “a quiet misty morning”
+- **✨ Surprise** in the menu asks for a surprise mood.
+
+Short commands are understood in the browser. Anything else goes to Claude if you've added a key, or otherwise to a small offline idea generator, so it always does something.
 
 ### The Claude key
 
-The key button (🔑) in the idea bar opens a dialog where you paste your own Anthropic API key at runtime. The key is stored only in this browser's `localStorage` and is sent only to `api.anthropic.com`, which the browser calls directly. It is never in this repository or on any other server. Use the same dialog to forget the key. Because the key is kept in the browser, use a key with a low spending limit, and don't add one on a shared computer.
+**🔑 Claude key** in the menu opens a dialog where you paste your own Anthropic API key at runtime. The key is stored only in this browser's `localStorage` and is sent only to `api.anthropic.com`, which the browser calls directly. It is never in this repository or on any other server. Use the same dialog to forget the key. Because the key is kept in the browser, use a key with a low spending limit, and don't add one on a shared computer.

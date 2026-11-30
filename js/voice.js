@@ -1,17 +1,18 @@
-// Voice and the idea bar: speak (#mic) or type (#ideaInput) a wish. Quick commands run locally
-// (parseCommand); everything else goes to Claude (askClaude), and the result to applyIdea.
-// Tap #mic to listen / stop, hold it to switch 日本語 ⇄ English. Every element is optional.
-import { $ } from './state.js';
-import { getMood } from './river.js';
-import { applyIdea } from './idea.js';
-import { parseCommand, askClaude, worldContext, surprise, promptForKey } from './claude.js';
+// Voice and the guide's text field: speak (#mic) or type (#ideaInput, in the menu) a command or a wish.
+// Quick commands run locally (parseCommand: ride / stop / faster / slower, "tell me about this", "what's it
+// linked to", "FabCafe river", "mycelium", years, search, views); everything else goes to Claude (askClaude),
+// and the result to applyIdea. Tap #mic to listen / stop, hold it to switch 日本語 ⇄ English. Every element is optional.
+import { $, RV } from './state.js';
+import { applyIdea, narrate as say } from './idea.js';
+import { parseCommand, askClaude, worldContext, surprise, promptForKey, getKey } from './claude.js';
 
-const mic = $('mic'), input = $('ideaInput'), narration = $('narration');
+const mic = $('mic'), input = $('ideaInput');
+const getMood = () => { try { return RV.m?.getMood?.() || {}; } catch { return {}; } };
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let lang = /^ja\b/i.test(document.documentElement.lang || navigator.language || '') ? 'ja-JP' : 'en-US';
 let rec = null, listening = false, busy = false;
 
-function narrate(text) { if (narration) narration.textContent = text; }
+const narrate = (text) => say(text, { voice: false });   // status lines (listening…) are never spoken
 
 // The whole pipeline, shared by voice, the text box and window.__idea.
 export async function run(text) {
@@ -87,7 +88,15 @@ input?.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;   // isComposing: Enter that confirms Japanese input
   e.preventDefault(); const text = input.value; input.value = ''; run(text);
 });
-$('surprise')?.addEventListener('click', () => { if (!busy) { narrate('✨ …'); surprise(); } });
-$('claudeKey')?.addEventListener('click', () => promptForKey().then((on) => narrate(on ? 'Claude key saved in this browser' : 'Using offline ideas')));
+const surpriseBtn = $('surprise');
+surpriseBtn?.addEventListener('click', () => {
+  if (busy) return;
+  busy = true; surpriseBtn.setAttribute('aria-busy', 'true'); narrate('✨ …');
+  surprise().catch((e) => console.error(e)).finally(() => { busy = false; surpriseBtn.removeAttribute('aria-busy'); });
+});
+const keyBtn = $('claudeKey');
+const syncKey = () => keyBtn?.classList.toggle('set', !!getKey());
+keyBtn?.addEventListener('click', () => promptForKey().then((on) => { syncKey(); narrate(on ? 'Claude key saved in this browser' : 'Using offline ideas'); }));
+syncKey();
 
 window.__idea = { run };
