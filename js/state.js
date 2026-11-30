@@ -17,7 +17,7 @@ export const S = {
   ring: null, domainColors: null, langColors: null,
   baseOn: -1, selected: -1, focus: -1, yearNow: 2030,
   langView: false, jpOnly: true,
-  mode: 'map',     // 'map' = the 3D overview, 'forest' = the Loftwork forest (forest.js)
+  mode: 'map',     // 'map' = the 3D overview, 'forest' = the Loftwork forest (forest.js), 'river' = the Loftwork river (river.js)
   tween: null,     // camera flight in progress
   playing: null,   // timeline playback in progress
 };
@@ -38,7 +38,12 @@ export const shown = (i) => S.items[i].f <= S.yearNow && typeOn[S.items[i].t] &&
 // In the forest a tree stands for every Loftwork piece (FabCafe gets its own forest later). Focus only
 // flies to a grove there, it doesn't hide the others.
 export const inForest = (i) => !!fpos[i] && S.items[i].f <= S.yearNow && typeOn[S.items[i].t] && S.geo.attributes.aDim.array[i] > 0;
-export const shownHere = (i) => S.mode === 'forest' ? inForest(i) : shown(i);
-export const at = () => S.mode === 'forest' ? fpos : pos;   // positions in the current mode
+// The river (js/river.js, see docs/RIVER_CONTRACT.md) is loaded lazily by main.js, so a failure there never
+// breaks the map. RV.m is the module once loaded, RV.built once buildRiver() has run.
+export const RV = { m: null, built: false, ready: Promise.resolve(null) };
+const rpos = () => (RV.built && RV.m.rpos) || [];
+export const inRiver = (i) => !!rpos()[i] && S.items[i].f <= S.yearNow && typeOn[S.items[i].t] && S.geo.attributes.aDim.array[i] > 0;
+export const shownHere = (i) => S.mode === 'forest' ? inForest(i) : S.mode === 'river' ? inRiver(i) : shown(i);
+export const at = () => S.mode === 'forest' ? fpos : S.mode === 'river' ? rpos() : pos;   // positions in the current mode
 export const langCodes = (it) => ['JP', 'EN', 'TC'].filter((_, k) => (it.lg ?? 1) & (1 << k)).join('/');
 export const metaOf = (it) => [it.d === S.FAB ? `FabCafe ${S.D.cities[it.fc].en}` : S.D.groups[it.d].en, TYPE_ONE[it.t], it.y, langCodes(it), it.c].filter(Boolean).join(' · ');

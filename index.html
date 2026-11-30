@@ -2,12 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07080c">
 <title>Loftwork Map</title>
 <style>
   :root {
     --bg: #07080c; --panel: rgba(14, 16, 23, .82); --line: #232836;
     --text: #eceef3; --muted: #8b93a7; --fab: #D81C19;
+    /* Edges that respect the notch and the home indicator (viewport-fit=cover). */
+    --t: max(16px, calc(env(safe-area-inset-top) + 8px));    --b: max(16px, calc(env(safe-area-inset-bottom) + 8px));
+    --l: max(16px, calc(env(safe-area-inset-left) + 8px));   --r: max(16px, calc(env(safe-area-inset-right) + 8px));
+    --ui: 1;              /* panel scale: 1.2 from 1600 px wide, 1.5 from 2560 px */
+    --dock-h: 46px;       /* measured by ui.js: the timeline (or bottom tab switch) height */
+    --stack: 62px;        /* measured by ui.js: everything docked at the bottom, from the bottom edge */
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; color: var(--text); overflow: hidden;
@@ -20,14 +27,16 @@
     border-radius: 12px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 
   /* One floating bar: menu button, search, mic. Everything else lives in the drawer it opens. */
-  #bar { top: 16px; left: 16px; width: 300px; padding: 6px; border-radius: 14px; z-index: 3; }
+  #bar { top: var(--t); left: var(--l); width: 300px; padding: 6px; border-radius: 14px; z-index: 3; }
   #bar .line { display: flex; align-items: center; gap: 6px; }
   .icon { width: 44px; height: 44px; flex: none; border-radius: 10px; display: grid; place-items: center; text-align: center; }
   .icon:hover { background: rgba(255, 255, 255, .1); }
   .icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
   #menuBtn[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
   #mic:disabled { opacity: .35; cursor: default; background: none; }
-  #side { top: 84px; left: 16px; width: 300px; max-height: calc(100% - 100px); overflow-y: auto; padding: 14px 14px 12px; display: none; z-index: 2; }
+  #mic[aria-pressed="true"] { background: var(--fab); color: #fff; }
+  body.no-river [data-view="river"] { display: none; }
+  #side { top: calc(var(--t) + 68px * var(--ui)); left: var(--l); width: 300px; max-height: calc((100% - var(--t) - 84px * var(--ui)) / var(--ui)); overflow-y: auto; padding: 14px 14px 12px; display: none; z-index: 2; }
   body.side-open #side { display: block; }
   h1 { margin: 0; font-size: 17px; letter-spacing: .02em; }
   #sub { color: var(--muted); font-size: 11.5px; margin: 2px 0 10px; }
@@ -65,20 +74,20 @@
   #presentBtn:hover { background: rgba(255, 255, 255, .1); }
 
   /* Presentation mode: only the bar, the tab switch and the card stay. */
-  #tabs { top: 16px; right: 16px; padding: 4px; border-radius: 99px; display: none; gap: 2px; }
+  #tabs { top: var(--t); right: var(--r); padding: 4px; border-radius: 99px; display: none; gap: 2px; }
   #tabs button { min-height: 44px; padding: 0 18px; border-radius: 99px; font-size: 14px; font-weight: 600; }
   #tabs button[aria-pressed="true"] { background: #fff; color: #111; }
   body.present #tabs { display: flex; }
   body.present #time { display: none; }
-  @media (min-width: 761px) { body.present #card { top: 84px; } }
+  @media (min-width: 761px) { body.present #card { top: calc(var(--t) + 68px * var(--ui)); } }
 
-  #time { left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+  #time { left: 50%; bottom: var(--b); transform: translateX(-50%) scale(var(--ui)); transform-origin: 50% 100%; display: flex; align-items: center; gap: 12px;
     padding: 8px 16px 8px 10px; border-radius: 99px; width: min(560px, calc(100% - 32px)); }
   #play { width: 30px; height: 30px; border-radius: 50%; background: #fff; color: #111; text-align: center; font-size: 12px; flex: none; }
   #year { flex: 1; accent-color: #fff; min-width: 0; }
   #yearLabel { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; width: 3.2em; text-align: right; }
 
-  #card { top: 68px; right: 16px; width: 300px; max-height: calc(100% - 150px); overflow-y: auto; display: none; }
+  #card { top: calc(var(--t) + 52px * var(--ui)); right: var(--r); width: 300px; max-height: calc((100% - var(--t) - 52px * var(--ui) - var(--stack) - 12px) / var(--ui)); overflow-y: auto; display: none; }
   #card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 11px 11px 0 0; background: #151924; }
   #card .body { padding: 12px 14px 14px; }
   #card .where { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--muted); }
@@ -107,6 +116,42 @@
   #close { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0, 0, 0, .55);
     text-align: center; font-size: 14px; }
 
+  /* The idea bar: only on the river, centred just above the timeline. voice.js wires the input,
+     the ✨ and the key button; idea.js writes the narration line. */
+  #idea { left: 50%; bottom: calc(var(--b) + var(--dock-h) + 8px); transform: translateX(-50%) scale(var(--ui)); transform-origin: 50% 100%;
+    width: min(560px, calc(100% - var(--l) - var(--r))); padding: 6px; border-radius: 14px; display: none; z-index: 3; }
+  body.mode-river #idea { display: block; }
+  #idea .line { display: flex; align-items: center; gap: 4px; }
+  #ideaInput { flex: 1; min-width: 0; height: 40px; padding: 7px 12px; border-radius: 9px; border: 1px solid var(--line);
+    background: rgba(0, 0, 0, .35); color: var(--text); font: inherit; font-size: 15px; }
+  #ideaInput::placeholder { color: var(--muted); }
+  #surprise { font-size: 18px; }
+  #claudeKey { width: 36px; color: var(--muted); }
+  #claudeKey svg { width: 17px; height: 17px; }
+  #claudeKey[aria-pressed="true"], #claudeKey.set { color: #e9b44c; }
+  #surprise[aria-busy="true"] { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  /* Shown whenever it has text (voice.js and idea.js both write it); idea.js fades it in and, via .out, away. */
+  #narration { margin: 0; padding: 3px 8px 6px; overflow: hidden; font-style: italic; font-size: 12.5px; color: #c9cede;
+    transition: opacity .6s ease; white-space: nowrap; text-overflow: ellipsis; }
+  #narration:empty { display: none; }
+  #narration.in { animation: fadein .6s ease; }
+  #narration.out { opacity: 0; }
+  @keyframes fadein { from { opacity: 0; } }
+  #mic.listening { background: rgba(216, 28, 25, .9); color: #fff; animation: micpulse 1.3s ease-in-out infinite; }
+  @keyframes micpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(216, 28, 25, .55); } 50% { box-shadow: 0 0 0 7px rgba(216, 28, 25, 0); } }
+  @media (prefers-reduced-motion: reduce) { #narration { transition: none; } #narration.in, #surprise[aria-busy="true"], #mic.listening { animation: none; } }
+
+  /* The Claude key dialog (built by claude.js). */
+  #keyDialog { margin: auto; inset: 0; width: min(420px, calc(100vw - var(--l) - var(--r))); max-height: calc(100dvh - var(--t) - var(--b));
+    overflow-y: auto; z-index: 10; line-height: 1.45; }
+  #keyDialog::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+  #keyDialog h1 { margin: 0 0 6px; }
+  #keyDialog p { margin: 0 0 10px; overflow-wrap: anywhere; }
+  #keyDialog input { font-size: 16px !important; }   /* no iOS zoom on focus */
+  #keyDialog button { text-align: center; border-radius: 10px; }
+  #keyDialog button:hover { background: rgba(255, 255, 255, .1); }
+
   #tip { pointer-events: none; padding: 7px 10px; max-width: 300px; display: none; font-size: 12.5px; border-radius: 8px; z-index: 5; }
   #tip b { display: block; overflow-wrap: anywhere; font-weight: 600; }
   #tip span { color: var(--muted); font-size: 11.5px; }
@@ -127,14 +172,44 @@
     #how summary { min-height: 44px; display: flex; align-items: center; }
   }
 
+  /* Below ~1200 px the centred timeline and idea bar reach under the menu: the menu stops above them. */
+  @media (min-width: 761px) and (max-width: 1199px) { #side { max-height: calc(100% - var(--t) - 76px - var(--stack)); } }
   @media (max-width: 760px) {
-    #bar { width: auto; right: 16px; }
-    #side { width: auto; right: 16px; max-height: calc(100% - 84px - 84px); padding: 12px; }
-    #tabs { top: auto; bottom: 16px; right: 50%; transform: translateX(50%); }
-    #card { top: auto; bottom: 88px; right: 16px; left: 16px; width: auto; max-height: 46%; }
+    #bar { width: auto; right: var(--r); }
+    #side { width: auto; right: var(--r); max-height: calc(100% - var(--t) - 68px - var(--stack) - 16px); padding: 12px; }
+    #tabs { top: auto; bottom: var(--b); right: 50%; transform: translateX(50%); }
+    #card { top: auto; bottom: calc(var(--stack) + 8px); right: var(--r); left: var(--l); width: auto;
+      max-height: min(46%, calc(100% - var(--t) - 68px - var(--stack) - 16px)); }
     body.side-open #card { display: none !important; }
     #card img { aspect-ratio: 21 / 9; }
+    #time { width: calc(100% - var(--l) - var(--r)); }
   }
+  /* Phones and touch screens: the idea bar docks above the timeline, full width, 44 px targets,
+     16 px text so iOS doesn't zoom in, and the narration wraps to two lines at most. */
+  @media (max-width: 760px), (pointer: coarse) {
+    #idea { width: calc(100% - var(--l) - var(--r)); max-width: 640px; }
+    #ideaInput { height: 44px; font-size: 16px; }
+    #surprise, #claudeKey { width: 44px; height: 44px; }
+    #narration:not(:empty) { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+    #keyDialog { transform: none; }
+  }
+  /* Landscape phones: little height, so everything docks tighter and the narration keeps to one line. */
+  @media (max-height: 500px) and (pointer: coarse), (max-height: 500px) and (max-width: 960px) {
+    :root { --t: max(8px, env(safe-area-inset-top)); --b: max(8px, env(safe-area-inset-bottom)); }
+    #time { padding: 2px 12px 2px 6px; width: min(520px, calc(100% - var(--l) - var(--r))); }
+    #idea { bottom: calc(var(--b) + var(--dock-h) + 4px); width: min(520px, calc(100% - var(--l) - var(--r))); padding: 4px; }
+    #narration:not(:empty) { -webkit-line-clamp: 1; line-clamp: 1; padding: 2px 8px 4px; }
+    #side { max-height: calc(100% - var(--t) - 60px - var(--stack) - 8px); }
+    #card { top: var(--t); bottom: auto; left: auto; right: var(--r); width: min(320px, 45%); max-height: calc(100% - var(--t) - var(--stack) - 8px); }
+    #card img { aspect-ratio: 21 / 9; }
+  }
+  /* Big screens and TVs: scale the panels (not the 3D view) so the UI reads from across a room. */
+  @media (min-width: 1600px) { :root { --ui: 1.2; } }
+  @media (min-width: 2560px) { :root { --ui: 1.5; } }
+  #bar, #side { transform: scale(var(--ui)); transform-origin: 0 0; }
+  #card { transform: scale(var(--ui)); transform-origin: 100% 0; }
+  @media (min-width: 761px) { #tabs { transform: scale(var(--ui)); transform-origin: 100% 0; } }
+  @media (min-width: 1600px) { #tip { font-size: 15px; max-width: 360px; } }
 </style>
 </head>
 <body>
@@ -142,7 +217,7 @@
   <div class="line">
     <button id="menuBtn" class="icon" aria-label="Menu" aria-expanded="false" aria-controls="side" title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <input id="search" type="search" placeholder="Search title, client or tag" autocomplete="off" aria-label="Search the map">
-    <button id="mic" class="icon" disabled aria-label="Voice search (coming soon)" title="Voice search (coming soon)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button id="mic" class="icon" aria-pressed="false" aria-label="Speak an idea or a search" title="Speak an idea or a search"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </div>
   <div id="found" aria-live="polite"></div>
 </div>
@@ -153,6 +228,7 @@
   <h2>View</h2>
   <div id="views" class="pills" role="toolbar" aria-label="Views">
     <button data-view="all" aria-pressed="true">Everything</button>
+    <button data-view="river" aria-pressed="false" title="Drift down the Loftwork river — reshape it by voice">River</button>
     <button data-view="loftwork" aria-pressed="false" title="Walk through the Loftwork forest: one grove per domain">Loftwork forest</button>
     <button data-view="fabcafe" aria-pressed="false">FabCafe</button>
     <button id="langView" aria-pressed="false" title="Colour each dot by which languages it exists in">Languages</button>
@@ -195,6 +271,15 @@
   <button id="play" aria-label="Play the timeline">▶</button>
   <input id="year" type="range" step="0.05" aria-label="Show work up to this year">
   <span id="yearLabel"></span>
+</div>
+
+<div id="idea" class="panel" role="group" aria-label="Reshape the river">
+  <p id="narration" aria-live="polite"></p>
+  <div class="line">
+    <input id="ideaInput" type="text" enterkeyhint="go" autocomplete="off" placeholder="Speak or type an idea — “stormy night ocean”" aria-label="An idea for the river">
+    <button id="surprise" class="icon" aria-label="Surprise me" title="Surprise me">✨</button>
+    <button id="claudeKey" class="icon" aria-label="Claude API key" title="Claude API key (stays in this browser)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg></button>
+  </div>
 </div>
 
 <div id="card" class="panel" aria-live="polite"></div>

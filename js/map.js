@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S, $, yOf, Y0, TYPE_SIZE, FAB_WHITE, LANGS, langOf, colorOf,
   pos, neighbours, groupLabels, cityLabels, baseLabels, byPerson, byClient } from './state.js';
 import { scene, pointMat, Segments, label } from './scene.js';
-import { buildPanel, pickGlow, setView, setYear, setPresent } from './ui.js';
+import { buildPanel, pickGlow, setView, setYear, setPresent, buildRiver } from './ui.js';
 import { applyFilter } from './search.js';
 import { buildForest } from './forest.js';
 
@@ -98,8 +98,11 @@ export function build(data) {
   const ring = S.ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.72, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, side: THREE.DoubleSide }));
   ring.visible = false; ring.renderOrder = 6; scene.add(ring);
 
-  buildForest(); buildPanel(); pickGlow(); setView('all', 0); applyFilter();
+  buildForest(); buildRiver(); buildPanel(); pickGlow(); setView('all', 0); applyFilter();
   const yr = $('year'); yr.min = Y0; yr.max = maxYear; yr.value = maxYear; setYear(maxYear);
   $('sub').textContent = `${N.toLocaleString()} pieces of work · ${Y0}–${maxYear - 1} · updated ${data.generated}`;
   if (location.hash === '#present') setPresent(true);
+  // Deep links: ?view=river (also forest / fabcafe). The river flies in once river.js is built.
+  const view = { river: 'river', ocean: 'river', forest: 'loftwork', loftwork: 'loftwork', fabcafe: 'fabcafe' }[new URLSearchParams(location.search).get('view')];
+  if (view) setView(view, 0);
 }

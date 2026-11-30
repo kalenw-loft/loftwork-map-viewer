@@ -1,12 +1,26 @@
 // Side panel, views, timeline, glowing nodes, Walk, the card and bases.
 import * as THREE from 'three';
-import { S, $, el, yOf, Y0, calm, TYPE_LABEL, GLOW_COUNT, GLOW_FABCAFE, LANGS, langOf, colorOf, urlOf, shown, shownHere, at, langCodes, metaOf,
+import { S, $, el, yOf, Y0, calm, TYPE_LABEL, GLOW_COUNT, GLOW_FABCAFE, LANGS, langOf, colorOf, urlOf, shown, shownHere, at, langCodes, metaOf, RV,
   typeOn, pos, fpos, neighbours, groupLabels, cityLabels, baseLabels, glowing, byPerson, byClient } from './state.js';
 import { scene, camera, renderer, controls, U, Segments, fit, flyTo, setOffset } from './scene.js';
 import { applyFilter } from './search.js';
 import { fog, refreshForest, recolorForest, entranceView, groveView, treeView, treeRadius } from './forest.js';
 
 let hiLines = null, baseLines = null;
+
+// ---------- the river (js/river.js, loaded lazily by main.js) ----------
+// Calls into river.js only once it has been built; before that, or if it failed to load, they do nothing.
+const river = (fn, ...a) => (RV.built ? RV.m[fn]?.(...a) : undefined);
+export function buildRiver() {
+  return RV.ready.then((m) => {
+    if (!m || RV.built) return;
+    try { m.buildRiver(); RV.built = true; } catch (e) { console.error('River mode unavailable:', e); document.body.classList.add('no-river'); return; }
+    m.setRiverVisible?.(S.mode === 'river');
+    river('recolorRiver'); river('refreshRiver');
+    if (pendingRiver) { pendingRiver = false; setView('river', 0); }
+  });
+}
+let pendingRiver = false;   // a River view asked for before river.js was ready (deep link, voice)
 
 // ---------- side panel ----------
 export function buildPanel() {
@@ -72,6 +86,22 @@ $('side').addEventListener('click', (e) => {
 });
 renderer.domElement.addEventListener('pointerdown', () => { if (phone()) setSide(false); });
 
+// The bottom of the screen stacks up: the timeline (or, on a phone in presentation mode, the
+// Loftwork / FabCafe switch), then the idea bar in river mode. CSS reads their measured heights
+// (--dock-h, --stack) so the card and the idea bar never sit on top of them, at any size or zoom.
+function layoutVars() {
+  const root = document.documentElement.style, H = innerHeight;
+  const docked = (id) => { const r = $(id).getBoundingClientRect(); return r.height && r.top > H / 2 ? r : null; };   // shown, at the bottom
+  let top = H, dock = 0;
+  for (const id of ['time', 'tabs']) { const r = docked(id); if (r) { top = Math.min(top, r.top); dock = Math.max(dock, r.height); } }
+  root.setProperty('--dock-h', dock + 'px');   // the idea bar sits on this, so measure it afterwards
+  const idea = docked('idea'); if (idea) top = Math.min(top, idea.top);
+  root.setProperty('--stack', Math.max(0, H - top) + 'px');
+}
+const ro = new ResizeObserver(layoutVars);
+for (const id of ['time', 'tabs', 'idea']) ro.observe($(id));
+addEventListener('resize', layoutVars); layoutVars();
+
 // Presentation mode keeps only the search bar, the Loftwork / FabCafe switch and the card.
 // Open it straight away with #present in the address.
 export function setPresent(on) {
@@ -90,7 +120,7 @@ addEventListener('hashchange', () => setPresent(location.hash === '#present'));
 
 $('langView').addEventListener('click', () => {
   S.langView = !S.langView; $('langView').setAttribute('aria-pressed', String(S.langView)); $('langs').hidden = !S.langView;
-  S.geo.attributes.aColor.array.set(S.langView ? S.langColors : S.domainColors); S.geo.attributes.aColor.needsUpdate = true; recolorForest();
+  S.geo.attributes.aColor.array.set(S.langView ? S.langColors : S.domainColors); S.geo.attributes.aColor.needsUpdate = true; recolorForest(); river('recolorRiver');
   if (S.selected >= 0) select(S.selected, false);   // redraw its lines and dots in the new colours
 });
 
@@ -99,8 +129,14 @@ export function setFocus(g, fly = true) {
   S.focus = g; U.uFocus.value = g;
   document.querySelectorAll('[data-g]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.g === g)));
   refreshGlow();
-  if (g < 0) { if (fly) setView(S.mode === 'forest' ? 'loftwork' : 'all'); return; }
+  if (g < 0) { if (fly) setView(S.mode === 'forest' ? 'loftwork' : S.mode === 'river' ? 'river' : 'all'); return; }
   if (!fly) return;
+  if (S.mode === 'river') {   // the river has no groves: drift to the domain's heaviest piece on the water
+    const rp = at(); let best = -1;
+    for (let i = 0; i < S.N; i++) if (S.items[i].d === g && rp[i] && shownHere(i) && (best < 0 || (S.items[i].w ?? 0) > (S.items[best].w ?? 0))) best = i;
+    if (best >= 0) { const [t, e] = RV.m.pieceView(best, camera.position, fit()); flyTo(t, e); }
+    return markView(null);
+  }
   if (g === FAB) return setView('fabcafe');
   if (S.mode === 'forest') { const [t, e] = groveView(g, fit()); flyTo(t, e); return markView('loftwork'); }
   const gr = D.groups[g], mid = (yOf(gr.t0) + yOf(gr.top)) / 2, target = new THREE.Vector3(gr.x, mid, gr.z);
@@ -111,21 +147,29 @@ export function setFocus(g, fly = true) {
 
 // ---------- views ----------
 function markView(name) { document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name))); }
-// Switching between the 3D overview and the forest. They live in the same scene, far apart.
+// Switching between the 3D overview, the forest and the river. They live in the same scene, far apart.
 export function setMode(mode) {
+  if (mode === 'river' && !RV.built) mode = 'map';   // river.js not ready (or failed): stay on the map
   if (S.mode === mode) return;
   if (S.baseOn >= 0) setBase(-1);
   closeCard(); S.mode = mode;
-  const forest = mode === 'forest';
-  scene.fog = forest ? fog : null;
-  controls.minDistance = forest ? 1.5 : 6; controls.maxDistance = forest ? 260 : 420;
-  controls.maxPolarAngle = forest ? Math.PI * 0.49 : Math.PI;   // never look up from under the ground
-  if (forest) controls.autoRotate = false;
+  const forest = mode === 'forest', water = mode === 'river';
+  scene.fog = forest ? fog : water ? RV.m.riverFog ?? null : null;
+  controls.minDistance = forest || water ? 1.5 : 6; controls.maxDistance = forest ? 260 : water ? 340 : 420;
+  controls.maxPolarAngle = forest ? Math.PI * 0.49 : water ? Math.PI * 0.47 : Math.PI;   // never look up from under the ground or the water
+  if (forest || water) controls.autoRotate = false;
+  if (RV.built) RV.m.setRiverVisible?.(water);
+  for (const m of ['map', 'forest', 'river']) document.body.classList.toggle('mode-' + m, m === mode);
   refreshGlow();
 }
+document.body.classList.add('mode-map');
 export function setView(name, ms) {
   if (name === 'loftwork') {   // the Loftwork forest
     setMode('forest'); const [t, e] = entranceView(fit()); flyTo(t, e, ms); return markView(name);
+  }
+  if (name === 'river') {   // the Loftwork river
+    if (!RV.built) { pendingRiver = !document.body.classList.contains('no-river'); return; }   // flies there as soon as it is built
+    setMode('river'); const [t, e] = RV.m.entryView(fit()); flyTo(t, e, ms); return markView(name);
   }
   setMode('map');
   const fx = S.D.groups[S.FAB].x, k = fit();
@@ -175,7 +219,7 @@ export function pickGlow() {
   }
   S.geo.attributes.aGlow.needsUpdate = true; refreshGlow(); loadThumbsInView();
 }
-export function refreshGlow() { for (const g of glowing) g.sprite.visible = shown(g.i); refreshForest(); }
+export function refreshGlow() { for (const g of glowing) g.sprite.visible = shown(g.i); refreshForest(); river('refreshRiver'); }
 
 // Pictures load lazily: only once their piece is shown (year, filters) and on screen within reach.
 const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
@@ -261,6 +305,7 @@ function weightText(it) {
 export function select(i, fly) {
   const { D, items, FAB } = S;
   if (S.mode === 'forest' && !fpos[i]) { setMode('map'); markView(null); }   // FabCafe pieces have no tree yet (D2.2)
+  if (S.mode === 'river' && !at()[i]) { setMode('map'); markView(null); }   // not on the river
   S.selected = i; const it = items[i], card = $('card'), pos = at();
   if (hiLines) { scene.remove(hiLines); hiLines.geometry.dispose(); hiLines = null; }
   const rel = relationsOf(i), all = [...rel.linked, ...rel.client, ...rel.people].filter((j) => pos[j]);
@@ -269,7 +314,7 @@ export function select(i, fly) {
     for (const j of all) s.curve(pos[i], pos[j], w, new THREE.Color(colorOf(items[j])), 0, -2, pos[i].distanceTo(pos[j]) * 0.12, 12);
     hiLines = s.mesh(0.8); hiLines.renderOrder = 3;
   }
-  S.ring.position.copy(pos[i]); S.ring.visible = true; S.ring.scale.setScalar(S.mode === 'forest' ? treeRadius(i) * 0.8 : 1);
+  S.ring.position.copy(pos[i]); S.ring.visible = true; S.ring.scale.setScalar(S.mode === 'forest' ? treeRadius(i) * 0.8 : S.mode === 'river' ? 1.3 : 1);
 
   card.replaceChildren();
   const src = it.k ? `thumbs/${it.k}.jpg` : it.i ? D.img + it.i : null;
@@ -305,6 +350,7 @@ export function select(i, fly) {
   }
   card.append(close, body); card.style.display = 'block'; card.scrollTop = 0;
   if (fly && S.mode === 'forest') { const [t, e] = treeView(i, camera.position, fit()); flyTo(t, e, 1800); }
+  else if (fly && S.mode === 'river') { const [t, e] = RV.m.pieceView(i, camera.position, fit()); flyTo(t, e, 1800); }
   else if (fly) {
     const dir = camera.position.clone().sub(controls.target).setY(0); if (dir.lengthSq() < 1) dir.set(0, 0, 1);
     flyTo(pos[i].clone(), pos[i].clone().addScaledVector(dir.normalize(), 30 * fit()).add(new THREE.Vector3(0, 9, 0)), 1800);
@@ -315,7 +361,7 @@ export function select(i, fly) {
 // Turning a base on shows only its pieces, draws a line from where it started to each
 // piece that grew from it, and opens the starting piece.
 export function setBase(k) {
-  if (k >= 0 && S.mode === 'forest' && !fpos[S.D.bases[k].start]) { setMode('map'); markView(null); }   // a FabCafe base
+  if (k >= 0 && S.mode !== 'map' && !at()[S.D.bases[k].start]) { setMode('map'); markView(null); }   // a FabCafe base, or one not on the river
   const { D, items } = S, pos = at();
   S.baseOn = k;
   document.querySelectorAll('#bases button').forEach((b, j) => b.setAttribute('aria-pressed', String(j === k)));
