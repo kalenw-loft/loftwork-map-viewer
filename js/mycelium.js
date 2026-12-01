@@ -10,7 +10,7 @@
 // Draw calls: one Points for the hyphae/fruit/spores/substrate, one Points for the pieces
 // (the map's pointMat), one faint LineSegments, plus a label per colony.
 import * as THREE from 'three';
-import { S, typeOn, colorOf, neighbours, byPerson, byClient, TYPE_SIZE, LANGS, langOf } from './state.js';
+import { S, typeOn, colorOf, neighbours, byPerson, byClient, TYPE_SIZE } from './state.js';
 import { scene, U, pointMat, Segments, label } from './scene.js';
 
 export const MZ = -4000;
@@ -22,7 +22,7 @@ const K = { LOCAL: 0, FUZZ: 1, CROSS: 2, CORD: 3, KNOT: 4, FRUIT: 5, SPORE: 6, G
 const root = new THREE.Group(); root.visible = false;
 const colonies = [];      // by domain: { d, x, z, y, r, start, members, top, seed, label }
 let built = false, nodeGeo, hyGeo, owners, extent = 200;
-let hyDomain, hyLang;     // hypha colours for the domain and language views
+let hyDomain;     // hypha colours
 
 // ---------- small helpers ----------
 function rng(seed) {   // mulberry32: the network looks the same on every load
@@ -78,7 +78,7 @@ export function buildMycelium() {
   const { D, items, N, FAB } = S;
   const gc = D.groups.map((g) => new THREE.Color(g.color));
   const nodeC = items.map((it) => new THREE.Color(colorOf(it)));
-  const langC = items.map((it) => new THREE.Color(LANGS[langOf(it)].color));
+  const noLang = new THREE.Color('#5b6478'), langC = items.map(() => noLang);   // the language view is gone; the slot stays so the layout code is untouched
   const grey = new THREE.Color('#5b6478');
 
   // Colonies: radius from size, centres by a small force layout pulling bridged domains together.
@@ -371,7 +371,7 @@ export function buildMycelium() {
   const n = P.length / 3;
   for (let k = 0; k < P.length; k += 3) P[k + 2] += MZ;
   hyGeo = new THREE.BufferGeometry();
-  hyDomain = new Float32Array(C); hyLang = new Float32Array(LC);
+  hyDomain = new Float32Array(C);
   hyGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   hyGeo.setAttribute('aColor', new THREE.BufferAttribute(hyDomain.slice(), 3));
   for (const [name, arr] of [['aYear', Y], ['aPh', PH], ['aSeed', SD], ['aKind', KD], ['aSize', SZ]]) hyGeo.setAttribute(name, new THREE.Float32BufferAttribute(arr, 1));
@@ -467,7 +467,7 @@ export function recolorMycelium() {
   const nc = nodeGeo.attributes.aColor, c = new THREE.Color();
   S.items.forEach((it, i) => { c.set(colorOf(it)); nc.array.set([c.r, c.g, c.b], i * 3); });
   nc.needsUpdate = true;
-  hyGeo.attributes.aColor.array.set(S.langView ? hyLang : hyDomain); hyGeo.attributes.aColor.needsUpdate = true;
+  hyGeo.attributes.aColor.array.set(hyDomain); hyGeo.attributes.aColor.needsUpdate = true;
 }
 
 export function setMyceliumVisible(on) { root.visible = !!on; }

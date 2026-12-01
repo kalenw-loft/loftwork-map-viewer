@@ -6,7 +6,7 @@ export function applyFilter() {
   const { items, D } = S;
   const q = $('search').value.trim().toLowerCase(), dim = S.geo.attributes.aDim.array; let n = 0;
   items.forEach((it, i) => {
-    const hit = (!S.jpOnly || ((it.lg ?? 1) & 1)) && (S.baseOn < 0 || (it.b || []).includes(S.baseOn)) &&
+    const hit = ((it.lg ?? 1) & 1) && (S.baseOn < 0 || (it.b || []).includes(S.baseOn)) &&
       (!q || [it.n, it.s, it.c, ...(it.g || []).map((s) => D.tags[s])].join(' ').toLowerCase().includes(q));
     dim[i] = hit ? 1 : 0; n += hit;
   });
@@ -19,4 +19,4 @@ export function applyFilter() {
   }
 }
 $('search').addEventListener('input', applyFilter);
-$('jpOnly').addEventListener('change', (e) => { S.jpOnly = e.target.checked; applyFilter(); });
+

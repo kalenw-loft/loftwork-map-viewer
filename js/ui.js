@@ -1,10 +1,9 @@
-// Side panel, views, timeline, glowing nodes, Walk, the card and bases.
+// Side panel, views, timeline, glowing nodes, the card and bases.
 import * as THREE from 'three';
-import { S, $, el, yOf, Y0, calm, TYPE_LABEL, GLOW_COUNT, GLOW_FABCAFE, LANGS, langOf, colorOf, urlOf, shown, shownHere, at, langCodes, metaOf, RV, MY,
-  typeOn, pos, fpos, neighbours, groupLabels, cityLabels, baseLabels, glowing, byPerson, byClient } from './state.js';
+import { S, $, el, yOf, Y0, calm, TYPE_LABEL, GLOW_COUNT, GLOW_FABCAFE, colorOf, urlOf, shown, shownHere, at, langCodes, metaOf, RV, MY, GY,
+  typeOn, pos, neighbours, groupLabels, cityLabels, baseLabels, glowing, byPerson, byClient } from './state.js';
 import { scene, camera, renderer, controls, U, Segments, fit, flyTo, setOffset } from './scene.js';
 import { applyFilter } from './search.js';
-import { fog, refreshForest, recolorForest, entranceView, groveView, treeView, treeRadius } from './forest.js';
 
 let hiLines = null, baseLines = null;
 
@@ -13,19 +12,23 @@ let hiLines = null, baseLines = null;
 const call = (H, fn, a) => { if (!H.built) return undefined; try { return H.m[fn]?.(...a); } catch (e) { console.error(`${fn} failed:`, e); } };
 const river = (fn, ...a) => call(RV, fn, a);
 const myc = (fn, ...a) => call(MY, fn, a);
+const gal = (fn, ...a) => call(GY, fn, a);
 let pending = null;   // a river / mycelium view asked for before its module was ready (deep link, voice)
 function buildOne(H, fn, cls, after) {
   return H.ready.then((m) => {
     if (!m || H.built) return;
     try { m[fn](); H.built = true; } catch (e) { console.error(`${fn} failed:`, e); document.body.classList.add(cls); return; }
     after(m);
-    if (pending && (H === RV ? pending === 'river' : pending === 'mycelium')) { const v = pending; pending = null; setView(v, 0); }
+    if (pending && pending === (H === RV ? 'river' : H === MY ? 'mycelium' : 'galaxy')) { const v = pending; pending = null; setView(v, 0); }
   });
 }
 export function buildRiver() {
   return buildOne(RV, 'buildRiver', 'no-river', (m) => {
     river('setRiverVisible', S.mode === 'river'); river('setRiver', S.river); river('recolorRiver'); river('refreshRiver');
   });
+}
+export function buildGalaxy() {
+  return buildOne(GY, 'buildGalaxy', 'no-galaxy', () => { gal('setGalaxyVisible', S.mode === 'galaxy'); gal('recolorGalaxy'); gal('refreshGalaxy'); });
 }
 export function buildMycelium() {
   return buildOne(MY, 'buildMycelium', 'no-mycelium', (m) => {
@@ -113,13 +116,6 @@ export function buildPanel() {
     btn.addEventListener('click', () => setBase(S.baseOn === k ? -1 : k));
     $('bases').append(btn);
   });
-  const jp = items.filter((it) => (it.lg ?? 1) & 1).length;
-  $('jpOnlyN').textContent = jp.toLocaleString();
-  LANGS.forEach((l) => {
-    const row = el('div', 'row'), dot = el('span', 'dot'); dot.style.background = l.color;
-    row.append(dot, el('span', null, l.en), el('span', 'n', items.filter((it) => LANGS[langOf(it)] === l).length.toLocaleString()));
-    $('langs').append(row);
-  });
   TYPE_LABEL.forEach((name, t) => {
     const row = el('label', 'type'), box = el('input'); box.type = 'checkbox'; box.checked = true;
     row.append(box, el('span', null, name), el('span', 'n', items.filter((i) => i.t === t).length.toLocaleString()));
@@ -170,27 +166,22 @@ export function setPresent(on) {
   $('presentBtn').textContent = on ? 'Leave presentation mode' : 'Presentation mode';
   if (on) {
     S.playing = null; $('play').textContent = '▶'; $('year').value = S.maxYear; setYear(S.maxYear);   // show every year
-    stopWalk(); setSide(false); setView('loftwork');   // presenting starts in the Loftwork forest
+    stopWalk(); setSide(false); setView('loftwork-river');   // presenting starts on the Loftwork star river
   }
   history.replaceState(null, '', on ? '#present' : location.pathname + location.search);
 }
 $('presentBtn').addEventListener('click', () => setPresent(!document.body.classList.contains('present')));
 addEventListener('hashchange', () => setPresent(location.hash === '#present'));
 
-$('langView').addEventListener('click', () => {
-  S.langView = !S.langView; $('langView').setAttribute('aria-pressed', String(S.langView)); $('langs').hidden = !S.langView;
-  S.geo.attributes.aColor.array.set(S.langView ? S.langColors : S.domainColors); S.geo.attributes.aColor.needsUpdate = true; recolorForest(); river('recolorRiver'); myc('recolorMycelium');
-  if (S.selected >= 0) select(S.selected, false);   // redraw its lines and dots in the new colours
-});
-
 export function setFocus(g, fly = true) {
   const { D, FAB } = S;
   S.focus = g; U.uFocus.value = g;
   document.querySelectorAll('[data-g]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.g === g)));
   refreshGlow();
-  if (g < 0) { if (fly) setView(S.mode === 'forest' ? 'loftwork' : S.mode === 'river' ? 'river' : S.mode === 'mycelium' ? 'mycelium' : 'all'); return; }
+  if (g < 0) { if (fly) setView(['river', 'mycelium', 'galaxy'].includes(S.mode) ? S.mode : 'all'); return; }
   if (!fly) return;
   if (S.mode === 'mycelium') { const v = myc('colonyView', g, fit()); if (v) flyTo(v[0], v[1]); return markView(null); }
+  if (S.mode === 'galaxy') { const v = gal('armView', g, fit()); if (v) flyTo(v[0], v[1]); return markView(null); }
   if (S.mode === 'river') {   // the river has no groves: drift to the domain's heaviest star on this river
     if ((g === FAB) !== (S.river === 'fabcafe')) setRiverWhich(g === FAB ? 'fabcafe' : 'loftwork', false);
     river('ride', false);
@@ -200,7 +191,6 @@ export function setFocus(g, fly = true) {
     return markView(null);
   }
   if (g === FAB) return setView('fabcafe');
-  if (S.mode === 'forest') { const [t, e] = groveView(g, fit()); flyTo(t, e); return markView('loftwork'); }
   const gr = D.groups[g], mid = (yOf(gr.t0) + yOf(gr.top)) / 2, target = new THREE.Vector3(gr.x, mid, gr.z);
   const out = target.clone().setY(0).lengthSq() > 1 ? target.clone().setY(0).normalize() : new THREE.Vector3(0.6, 0, 0.8);
   flyTo(target, target.clone().addScaledVector(out, 62 * fit()).add(new THREE.Vector3(0, 22, 0)));
@@ -209,32 +199,30 @@ export function setFocus(g, fly = true) {
 
 // ---------- views ----------
 function markView(name) { document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name))); }
-// Switching between the 3D overview, the forest, the star river and the mycelium. They live in the same scene, far apart.
+// Switching between the 3D overview, the star river and the mycelium. They live in the same scene, far apart.
 export function setMode(mode) {
   if (mode === 'river' && !RV.built) mode = 'map';      // river.js not ready (or failed): stay on the map
   if (mode === 'mycelium' && !MY.built) mode = 'map';
+  if (mode === 'galaxy' && !GY.built) mode = 'map';
   if (S.mode === mode) return;
   if (S.baseOn >= 0) setBase(-1);
   if (S.mode === 'river') river('ride', false);
   closeCard(); S.mode = mode;
-  const forest = mode === 'forest', water = mode === 'river', fungi = mode === 'mycelium';
-  scene.fog = forest ? fog : water ? RV.m.riverFog ?? null : null;   // the mycelium has no fog
-  controls.minDistance = forest || water || fungi ? 1.5 : 6; controls.maxDistance = forest ? 260 : water ? 340 : fungi ? 500 : 420;
-  controls.maxPolarAngle = forest ? Math.PI * 0.49 : Math.PI;   // never look up from under the ground; stars and hyphae are all around
-  if (forest || water || fungi) controls.autoRotate = false;
-  river('setRiverVisible', water); myc('setMyceliumVisible', fungi);
-  for (const m of ['map', 'forest', 'river', 'mycelium']) document.body.classList.toggle('mode-' + m, m === mode);
+  const water = mode === 'river', fungi = mode === 'mycelium', space = mode === 'galaxy';
+  scene.fog = water ? RV.m.riverFog ?? null : null;   // the mycelium and the galaxy have no fog
+  controls.minDistance = water || fungi || space ? 1.5 : 6; controls.maxDistance = water ? 340 : fungi ? 500 : space ? 1100 : 420;
+  if (water || fungi || space) controls.autoRotate = false;
+  river('setRiverVisible', water); myc('setMyceliumVisible', fungi); gal('setGalaxyVisible', space);
+  for (const m of ['map', 'river', 'mycelium', 'galaxy']) document.body.classList.toggle('mode-' + m, m === mode);
   refreshGlow(); syncRide(); syncTabs();
 }
 document.body.classList.add('mode-map');
 export function setView(name, ms) {
-  if (name === 'loftwork') {   // the Loftwork forest
-    setMode('forest'); const [t, e] = entranceView(fit()); flyTo(t, e, ms); return markView(name);
-  }
+  if (name === 'loftwork') name = 'loftwork-river';   // the Loftwork forest is gone; old links and voice land on the river
   if (name === 'fabcafe-river' || name === 'loftwork-river') { S.river = name === 'fabcafe-river' ? 'fabcafe' : 'loftwork'; name = 'river'; }
-  if (name === 'river' || name === 'mycelium') {   // the star river (S.river picks which) or the mycelium
-    const H = name === 'river' ? RV : MY;
-    if (!H.built) { pending = document.body.classList.contains(name === 'river' ? 'no-river' : 'no-mycelium') ? null : name; return; }   // flies there once built
+  if (name === 'river' || name === 'mycelium' || name === 'galaxy') {   // the star river (S.river picks which), the mycelium or the galaxy
+    const H = name === 'river' ? RV : name === 'mycelium' ? MY : GY;
+    if (!H.built) { pending = document.body.classList.contains('no-' + name) ? null : name; return; }   // flies there once built
     if (name === 'river') river('setRiver', S.river);
     setMode(name);
     const [t, e] = H.m.entryView(fit()); flyTo(t, e, ms); markView(name); return syncTabs();
@@ -249,7 +237,7 @@ export function setView(name, ms) {
 }
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
   stopWalk();
-  if (S.mode === 'river' && b.closest('#tabs')) return setRiverWhich(b.dataset.view);   // on the river the switch picks the river
+  if (b.closest('#tabs')) return setRiverWhich(b.dataset.view);   // the Loftwork / FabCafe switch picks the river
   if (S.focus >= 0) setFocus(-1, false); setView(b.dataset.view);
 }));
 
@@ -289,7 +277,7 @@ export function pickGlow() {
   }
   S.geo.attributes.aGlow.needsUpdate = true; refreshGlow(); loadThumbsInView();
 }
-export function refreshGlow() { for (const g of glowing) g.sprite.visible = shown(g.i); refreshForest(); river('refreshRiver'); myc('refreshMycelium'); }
+export function refreshGlow() { for (const g of glowing) g.sprite.visible = shown(g.i); river('refreshRiver'); myc('refreshMycelium'); gal('refreshGalaxy'); }
 
 // Pictures load lazily: only once their piece is shown (year, filters) and on screen within reach.
 const frustum = new THREE.Frustum(), viewProj = new THREE.Matrix4();
@@ -316,15 +304,15 @@ function loadThumb({ i, sprite }) {
 }
 
 // ---------- Walk ----------
-// One autoplay, replacing Surf and Shuffle. When a search, base or domain narrows the map it
-// walks through those pieces, heaviest first; otherwise through the glowing pictures, and picks
-// a fresh set of pictures after each round.
+// Autoplay: when a search, base or domain narrows the map it walks through those pieces, heaviest
+// first; otherwise through the glowing pictures, picking a fresh set after each round.
 let walking = null, walkAt = 0;
 const narrowed = () => !!$('search').value.trim() || S.baseOn >= 0 || S.focus >= 0;
 function walkList() {
-  if (!narrowed()) return glowing.filter((g) => shownHere(g.i)).map((g) => g.i);
+  if (!narrowed()) { const g = glowing.filter((g) => shownHere(g.i)).map((g) => g.i); if (g.length || S.mode === 'map') return g; }
   const out = []; for (let i = 0; i < S.N; i++) if (shownHere(i) && (S.focus < 0 || S.items[i].d === S.focus)) out.push(i);
-  return out.sort((a, b) => (S.items[b].w ?? 0) - (S.items[a].w ?? 0)).slice(0, 40);
+  return narrowed() ? out.sort((a, b) => (S.items[b].w ?? 0) - (S.items[a].w ?? 0)).slice(0, 40)
+    : out.sort(() => Math.random() - 0.5).slice(0, 20);   // on the river / in the mycelium: a random stroll
 }
 export function syncWalk() {
   document.querySelectorAll('.walkBtn').forEach((b) => { b.setAttribute('aria-pressed', String(!!walking)); b.textContent = walking ? 'Walking ❚❚' : 'Walk ▸'; });
@@ -332,15 +320,13 @@ export function syncWalk() {
 export function stopWalk() { if (walking) { clearInterval(walking); walking = null; syncWalk(); } }
 function walkNext() {
   let list = walkList();
-  if (walkAt >= list.length) {
-    walkAt = 0;
-    if (!narrowed()) { pickGlow(); list = walkList(); }
-  }
+  if (walkAt >= list.length) { walkAt = 0; if (!narrowed()) { if (S.mode === 'map') pickGlow(); list = walkList(); } }
   if (!list.length) return stopWalk();
   select(list[walkAt++], true);
 }
 function startWalk() {
   if (!S.items || !walkList().length) return;
+  if (S.mode === 'river') river('ride', false);
   walkAt = 0; controls.autoRotate = !calm && S.mode === 'map'; walkNext();
   walking = setInterval(walkNext, 6500); syncWalk();
 }
@@ -374,9 +360,8 @@ function weightText(it) {
 
 export function select(i, fly) {
   const { D, items, FAB } = S;
-  if (S.mode === 'forest' && !fpos[i]) { setMode('map'); markView(null); }   // FabCafe pieces have no tree yet (D2.2)
   if (S.mode === 'river' && at()[i] && (S.items[i].d === S.FAB) !== (S.river === 'fabcafe')) setRiverWhich(S.items[i].d === S.FAB ? 'fabcafe' : 'loftwork', false);
-  if ((S.mode === 'river' || S.mode === 'mycelium') && !at()[i]) { setMode('map'); markView(null); }   // not on the river / in the mycelium
+  if ((S.mode === 'river' || S.mode === 'mycelium' || S.mode === 'galaxy') && !at()[i]) { setMode('map'); markView(null); }   // not on the river / in the mycelium
   S.selected = i; const it = items[i], card = $('card'), pos = at();
   if (hiLines) { scene.remove(hiLines); hiLines.geometry.dispose(); hiLines = null; }
   const rel = relationsOf(i), all = [...rel.linked, ...rel.client, ...rel.people].filter((j) => pos[j]);
@@ -385,7 +370,7 @@ export function select(i, fly) {
     for (const j of all) s.curve(pos[i], pos[j], w, new THREE.Color(colorOf(items[j])), 0, -2, pos[i].distanceTo(pos[j]) * 0.12, 12);
     hiLines = s.mesh(0.8); hiLines.renderOrder = 3;
   }
-  S.ring.position.copy(pos[i]); S.ring.visible = true; S.ring.scale.setScalar(S.mode === 'forest' ? treeRadius(i) * 0.8 : S.mode === 'river' ? 1.1 : S.mode === 'mycelium' ? 1.2 : 1);
+  S.ring.position.copy(pos[i]); S.ring.visible = true; S.ring.scale.setScalar(S.mode === 'river' ? 1.1 : S.mode === 'mycelium' || S.mode === 'galaxy' ? 1.2 : 1);
 
   card.replaceChildren();
   const src = it.k ? `thumbs/${it.k}.jpg` : it.i ? D.img + it.i : null;
@@ -415,13 +400,13 @@ export function select(i, fly) {
     for (const j of list.slice(0, title.startsWith('Grew') ? 12 : 6)) {
       const b = el('button'), d = el('span', 'dot'); d.style.background = colorOf(items[j]);
       b.append(d, el('span', null, `${items[j].n || items[j].s} `), el('small', null, items[j].y || ''));
-      b.addEventListener('click', () => { stopWalk(); select(j, true); }); box.append(b);
+      b.addEventListener('click', () => select(j, true)); box.append(b);
     }
     body.append(box);
   }
   card.append(close, body); card.style.display = 'block'; card.scrollTop = 0;
-  if (fly && S.mode === 'forest') { const [t, e] = treeView(i, camera.position, fit()); flyTo(t, e, 1800); }
-  else if (fly && S.mode === 'river') { river('ride', false); const [t, e] = RV.m.pieceView(i, camera.position, fit()); flyTo(t, e, 1800); }
+  if (fly && S.mode === 'river') { river('ride', false); const [t, e] = RV.m.pieceView(i, camera.position, fit()); flyTo(t, e, 1800); }
+  else if (fly && S.mode === 'galaxy') { const [t, e] = GY.m.pieceView(i, camera.position, fit()); flyTo(t, e, 1800); }
   else if (fly && S.mode === 'mycelium') { const [t, e] = MY.m.pieceView(i, camera.position, fit()); flyTo(t, e, 1800); }
   else if (fly) {
     const dir = camera.position.clone().sub(controls.target).setY(0); if (dir.lengthSq() < 1) dir.set(0, 0, 1);
@@ -444,9 +429,9 @@ export function setBase(k) {
   for (const j of b.members) if (j !== b.start && pos[j] && pos[b.start]) s.curve(a, pos[j], w, new THREE.Color(colorOf(items[j])), items[j].f, -2, a.distanceTo(pos[j]) * 0.15, 14);
   baseLines = s.mesh(0.5); baseLines.renderOrder = 3;
   if (S.focus >= 0) setFocus(-1, false);
-  stopWalk(); select(b.start, false);
+  select(b.start, false);
   // Frame the whole base: from where it started to its latest piece.
-  if (!pos[b.start]) return;   // a FabCafe base, while in the forest
+  if (!pos[b.start]) return;
   const box = new THREE.Box3().setFromPoints(b.members.map((j) => pos[j]).filter(Boolean)), mid = box.getCenter(new THREE.Vector3());
   const r = Math.max(14, box.getSize(new THREE.Vector3()).length() * 0.75);
   const dir = camera.position.clone().sub(controls.target).setY(0); if (dir.lengthSq() < 1) dir.set(0, 0, 1);

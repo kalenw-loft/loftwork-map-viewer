@@ -9,7 +9,7 @@ const API = 'https://api.anthropic.com/v1/messages';
 const KEY_STORE = 'loftwork.claudeKey';
 const TIMEOUT_MS = 12000;
 
-const VIEWS = ['river', 'forest', 'map', 'mycelium'], RIVERS = ['loftwork', 'fabcafe'];
+const VIEWS = ['river', 'map', 'mycelium', 'galaxy'], RIVERS = ['loftwork', 'fabcafe'];
 const isJa = (s) => /[぀-ヿ㐀-鿿]/.test(s);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -77,7 +77,7 @@ const TOOL = {
       mood: MOOD_SCHEMA,
       search: { type: 'string', description: 'Filter pieces by title, client or tag. Empty string clears the search.' },
       year: { type: 'integer', description: 'Show the work up to this year' },
-      view: { type: 'string', enum: VIEWS, description: 'Where to take the visitor: river = the star river, mycelium = every grouping as a fungal network' },
+      view: { type: 'string', enum: VIEWS, description: 'Where to take the visitor: river = the star river, mycelium = every grouping as a fungal network, galaxy = every piece as a star in a spiral galaxy (zoomable)' },
       river: { type: 'string', enum: RIVERS, description: 'Which star river: the Loftwork one or the FabCafe one' },
       ride: { type: 'boolean', description: 'true starts riding down the star river, false stops' },
       say: { type: 'string', description: 'One short line (max ~12 words) spoken back, in the language of the wish' },
@@ -88,7 +88,7 @@ const TOOL = {
 
 function systemPrompt(ctx) {
   return `You are the guide of the Loftwork map: an interactive 3D world of every Loftwork and FabCafe piece (projects,
-findings, events, news). Views: the map, the Loftwork forest, the star river (a river of fine star points flowing through
+findings, events, news). Views: the map, the star river (a river of fine star points flowing through
 time, oldest upstream, newest at the mouth, one for Loftwork and one for FabCafe, which the visitor can ride while you
 narrate) and the mycelium (every grouping as a fungal colony, hyphae between linked work).
 A visitor speaks a wish; you answer by calling shape_world exactly once.
@@ -315,14 +315,14 @@ export function parseCommand(text, mood = {}) {
     return { view: 'river', river: fab ? 'fabcafe' : 'loftwork', say: fab ? say('The FabCafe river.', 'FabCafe の川へ。') : say('The Loftwork river.', 'ロフトワークの川へ。') };
   }
 
-  // views: "go to river", "mycelium", "fungi", "forest", "map" / 川へ, 菌糸, 森, 地図
-  m = t.match(/^(?:(?:go|take me|back|switch)(?: back)? to |show(?: me)? |open )?(?:the )?(river|star river|stars|ocean|sea|mycelium|mycelia|fungi|fungus|mold|mould|forest|map|overview)(?: view| mode)?$/)
-    || t.match(/^(川|星の川|海|菌糸|菌糸体|菌|カビ|キノコ|森|地図|マップ)(?:へ|に)?(?:行って|行こう|行く|移動|戻って|見せて)?(?:ください)?$/);
+  // views: "go to river", "mycelium", "fungi", "map" / 川へ, 菌糸, 地図
+  m = t.match(/^(?:(?:go|take me|back|switch)(?: back)? to |show(?: me)? |open )?(?:the )?(river|star river|stars|ocean|sea|mycelium|mycelia|fungi|fungus|mold|mould|galaxy|universe|space|cosmos|map|overview)(?: view| mode)?$/)
+    || t.match(/^(川|星の川|海|銀河|宇宙|菌糸|菌糸体|菌|カビ|キノコ|森|地図|マップ)(?:へ|に)?(?:行って|行こう|行く|移動|戻って|見せて)?(?:ください)?$/);
   if (m) {
     const w = m[1];
     if (/^(river|star river|stars|ocean|sea|川|星の川|海)$/.test(w)) return { view: 'river', say: say('To the star river.', '星の川へ。') };
+    if (/^(galaxy|universe|space|cosmos|銀河|宇宙)$/.test(w)) return { view: 'galaxy', say: say('Out into the galaxy.', '銀河へ。') };
     if (/^(myceli|fung|mo?uld|菌|カビ|キノコ)/.test(w)) return { view: 'mycelium', say: say('Into the mycelium.', '菌糸の中へ。') };
-    if (/^(forest|森)$/.test(w)) return { view: 'forest', say: say('Into the forest.', '森へ。') };
     return { view: 'map', say: say('Back to the map.', '地図へ。') };
   }
 

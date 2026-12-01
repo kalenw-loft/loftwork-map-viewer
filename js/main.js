@@ -1,5 +1,5 @@
 // Entry point: loads the data, builds the map and runs the render loop.
-import { S, $, calm, RV, MY } from './state.js';
+import { S, $, calm, RV, MY, GY } from './state.js';
 import { scene, camera, renderer, controls, U, ease } from './scene.js';
 import { select, setView, setFocus, setYear, loadThumbsInView, syncRide } from './ui.js';
 import './search.js';
@@ -15,6 +15,9 @@ RV.ready = import('./river.js').then((m) => (RV.m = m)).catch((e) => {
 });
 MY.ready = import('./mycelium.js').then((m) => (MY.m = m)).catch((e) => {
   console.error('Mycelium view unavailable:', e); document.body.classList.add('no-mycelium'); return null;
+});
+GY.ready = import('./galaxy.js').then((m) => (GY.m = m)).catch((e) => {
+  console.error('Galaxy view unavailable:', e); document.body.classList.add('no-galaxy'); return null;
 });
 import('./guide.js').catch((e) => console.error('Guide unavailable:', e));
 import('./voice.js').catch((e) => { console.error('Voice unavailable:', e); $('mic').hidden = true; });
@@ -37,7 +40,6 @@ renderer.setAnimationLoop((now) => {
     if (k >= 1) S.tween = null;
   }
   if (!ride) controls.update();
-  if (S.mode === 'forest' && camera.position.y < 1.2) camera.position.y = 1.2;   // stay above the ground
   try {
     if (S.mode === 'river' && RV.built) {
       RV.m.updateRiver(now / 1000, camera);
@@ -47,6 +49,8 @@ renderer.setAnimationLoop((now) => {
       MY.m.updateMycelium(now / 1000, camera);
       const p = S.selected >= 0 && MY.m.mpos[S.selected];
       if (p && S.ring?.visible) S.ring.position.copy(p);
+    } else if (S.mode === 'galaxy' && GY.built) {
+      GY.m.updateGalaxy(now / 1000, camera);
     }
   } catch (e) { if (!warned) { warned = true; console.error('River / mycelium update failed:', e); } }
   if (S.items && ++frame % 30 === 0) loadThumbsInView();   // about twice a second
@@ -62,4 +66,4 @@ fetch('data/items.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw n
     $('err').textContent = `Could not load the map (${e.message}). Run "python3 scripts/build_viewer.py" and open this page through a local server, not as a file.`;
   });
 
-window.__map = { S, scene, camera, controls, U, select, setView, setFocus, applyIdea, get river() { return RV.m; }, get mycelium() { return MY.m; }, get items() { return S.items; }, glowing };   // for the console
+window.__map = { S, scene, camera, controls, U, select, setView, setFocus, applyIdea, get river() { return RV.m; }, get mycelium() { return MY.m; }, get galaxy() { return GY.m; }, get items() { return S.items; }, glowing };   // for the console

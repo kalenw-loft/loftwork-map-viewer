@@ -2,10 +2,10 @@
 // applyIdea({ mood, search, year, view, river, ride, speed, action, say }) — every key is optional
 // (docs/RIVER_CONTRACT.md v2). speed is a step (+1 / -1), action 'about' | 'links' asks the guide.
 import { S, $, Y0, RV } from './state.js';
-import { setView, setYear, stopWalk, setRiverWhich, setRide, stepRideSpeed } from './ui.js';
+import { setView, setYear, setRiverWhich, setRide, stepRideSpeed } from './ui.js';
 
 const VIEWS = { map: 'all', all: 'all', forest: 'loftwork', loftwork: 'loftwork', river: 'river', ocean: 'river', stars: 'river',
-  fabcafe: 'fabcafe', mycelium: 'mycelium', fungi: 'mycelium', 'fabcafe-river': 'fabcafe-river', 'loftwork-river': 'loftwork-river' };
+  fabcafe: 'fabcafe', mycelium: 'mycelium', fungi: 'mycelium', galaxy: 'galaxy', universe: 'galaxy', space: 'galaxy', 'fabcafe-river': 'fabcafe-river', 'loftwork-river': 'loftwork-river' };
 
 export function applyIdea(idea) {
   if (!idea || typeof idea !== 'object') return;
@@ -13,15 +13,15 @@ export function applyIdea(idea) {
   const loaded = !!S.items;
   let to = VIEWS[String(view ?? '').toLowerCase()];
   if (river === 'fabcafe' || river === 'loftwork') {
-    if (!to || to === 'river') { to = null; if (loaded) { stopWalk(); setRiverWhich(river); } }
+    if (!to || to === 'river') { to = null; if (loaded) setRiverWhich(river); }
     else S.river = river;
   }
   const off = (to === 'mycelium' && document.body.classList.contains('no-mycelium')) || (/river/.test(to || '') && document.body.classList.contains('no-river'));
   if (off) return narrate(to === 'mycelium' ? 'The mycelium view is unavailable here.' : 'The star river is unavailable here.');
-  if (loaded && to) { stopWalk(); setView(to); }
+  if (loaded && to) setView(to);
   if (mood && typeof mood === 'object') {
     // A mood reshapes the star river, so show it — unless the idea explicitly asked for somewhere else.
-    if (loaded && S.mode !== 'river' && !to && !river) { stopWalk(); setView('river'); }
+    if (loaded && S.mode !== 'river' && !to && !river) setView('river');
     try { RV.m?.setMood?.(mood); } catch (e) { console.error('setMood failed:', e); }
   }
   if (loaded && year != null && year !== '' && isFinite(+year)) {

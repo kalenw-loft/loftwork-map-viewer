@@ -37,6 +37,7 @@
   #mic[aria-pressed="true"] { background: var(--fab); color: #fff; }
   body.no-river [data-view="river"], body.no-river #rideCtl { display: none !important; }
   body.no-mycelium [data-view="mycelium"] { display: none; }
+  body.no-galaxy [data-view="galaxy"] { display: none; }
   #side { top: calc(var(--t) + 68px * var(--ui)); left: var(--l); width: 300px; max-height: calc((100% - var(--t) - 84px * var(--ui)) / var(--ui)); overflow-y: auto; padding: 14px 14px 12px; display: none; z-index: 2; }
   body.side-open #side { display: block; }
   h1 { margin: 0; font-size: 17px; letter-spacing: .02em; }
@@ -61,10 +62,10 @@
   #search { flex: 1; min-width: 0; height: 40px; padding: 7px 10px; border-radius: 9px;
     border: 1px solid var(--line); background: rgba(0, 0, 0, .35); color: var(--text); font: inherit; font-size: 16px; }
   #found { color: var(--muted); font-size: 11.5px; padding: 4px 8px 2px; }
-  #found:empty { display: none; }
-  #found { display: flex; align-items: center; gap: 8px; }
   #found .walkBtn { margin-left: auto; padding: 3px 12px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .3); color: var(--text); font-size: 12px; }
   #found .walkBtn[aria-pressed="true"] { background: #fff; color: #111; }
+  #found:empty { display: none; }
+  #found { display: flex; align-items: center; gap: 8px; }
 
   .pills { display: flex; flex-wrap: wrap; gap: 4px; }
   .pills button { padding: 6px 12px; border-radius: 99px; font-size: 12.5px; border: 1px solid rgba(255, 255, 255, .18); }
@@ -240,12 +241,11 @@
   <h2>View</h2>
   <div id="views" class="pills" role="toolbar" aria-label="Views">
     <button data-view="all" aria-pressed="true">Everything</button>
-    <button data-view="loftwork" aria-pressed="false" title="Walk through the Loftwork forest: one grove per domain">Loftwork forest</button>
     <button data-view="fabcafe" aria-pressed="false">FabCafe</button>
     <button data-view="river" aria-pressed="false" title="A river of stars through time: ride it and hear how the work links up (Loftwork or FabCafe)">Star river</button>
     <button data-view="mycelium" aria-pressed="false" title="Every grouping as a fungal colony, with hyphae between linked work">Mycelium</button>
-    <button id="langView" aria-pressed="false" title="Colour each dot by which languages it exists in">Languages</button>
-    <button class="walkBtn" aria-pressed="false" title="Walk from piece to piece: through the current search, base or domain, or else through the pictures">Walk ▸</button>
+    <button data-view="galaxy" aria-pressed="false" title="Every piece as a star in a spiral galaxy: one arm per domain, 2007 in the core, now on the rim. Zoom out to see it whole.">Galaxy</button>
+    <button class="walkBtn" aria-pressed="false" title="Autoplay: drift from piece to piece on its own (through the current search, base or domain, or else anywhere in this view)">Walk ▸</button>
   </div>
   <button id="presentBtn" aria-pressed="false" title="Hide everything except search and the Loftwork / FabCafe switch">Presentation mode</button>
   <h2>Guide</h2>
@@ -267,20 +267,17 @@
   <h2>Show</h2>
   <div id="types"></div>
   <label class="type" title="Trial: bigger and brighter = cited by more pages, grew sub-pages, more people credited, longer; translation adds a little"><input id="weighted" type="checkbox" checked><span>Size by weight <small style="color:var(--muted)">(trial)</small></span></label>
-  <label class="type" title="Hide the pieces that only exist in English or Traditional Chinese"><input id="jpOnly" type="checkbox" checked><span>Japanese content only</span><span class="n" id="jpOnlyN"></span></label>
-  <div id="langs" hidden><h2>Language</h2></div>
   <details id="how">
     <summary>How to read and move</summary>
     <p><b>Where a dot sits.</b> Each column is a society domain. It branches by Loftwork's own theme tags, and height is the year.</p>
     <p><b>How big it is.</b> Its weight: how often other pages link to it, whether it grew sub-pages, how many people are credited, and how long it is. Being translated adds a little, but a well-cited Japanese-only piece still outweighs a translated one.</p>
     <p><b>Bases.</b> Programmes and places Loftwork started that later work builds on (100BANCH, AWRD, YouFab, MTRL…). Each is labelled where it started; pick one to see only its pieces, with lines from the start to everything that grew from it.</p>
-    <p><b>Languages.</b> The map shows Japanese content. "Languages" (under View in the menu) colours each dot by which versions exist: Japanese only, also in English, also in Traditional Chinese only.</p>
     <p><b>Lines.</b> Faint lines are page links. Strands between columns show how much work the two domains share. Click a dot to see what it links to, work for the same client, and work by the same people.</p>
     <p><b>Trackpad.</b> Two fingers sideways to orbit, up and down to move through the years, pinch to zoom. Click and drag also orbits; Shift + two fingers pans.</p>
     <p><b>Star river.</b> Every piece is a star in its domain's colour, oldest upstream, newest at the mouth. Press ▶ Ride (or space) to float down it: as you pass a piece its card opens, threads light up to the work it links to, and the guide says how. The Loftwork / FabCafe switch picks the river. Drag or scroll to take over.</p>
+    <p><b>Galaxy.</b> Every piece as a star. Loftwork is a spiral galaxy with one arm per domain; FabCafe is the small companion galaxy, one arm per city. The oldest work glows in the core, the newest on the rim. Zoom all the way out to see it whole, or in to a single star. Press Walk ▸ to drift from star to star.</p>
     <p><b>Mycelium.</b> Every grouping as a fungal colony: pieces are nodes, hyphae grow between linked work, and long cords join colonies that share work.</p>
     <p><b>Voice.</b> Tap the mic and say “ride”, “stop”, “faster”, “tell me about this”, “what's it linked to”, “FabCafe river”, “mycelium”, a year or a search (日本語 too: 乗って, 止まって, 菌糸). Hold it to switch language.</p>
-    <p><b>Forest.</b> "Loftwork forest" turns each domain into a grove and each piece into a tree. Taller trunk = older, bigger crown = more weight, round crown = project or event, pointed = finding or news. The oldest work stands in the middle of each grove. Pick a domain to walk to its grove.</p>
     <p><b>Touch.</b> One finger looks around, two fingers walk (swipe up to go forward, sideways to step aside), pinch to zoom. Tap a dot or picture to open it.</p>
     <p><b>Mouse.</b> Scroll wheel zooms toward the cursor; drag to orbit. On a trackpad, hold ⌘ while scrolling to zoom the same way.</p>
   </details>

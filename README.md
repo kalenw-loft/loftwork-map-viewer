@@ -1,5 +1,7 @@
 # Loftwork Map Viewer
 
+A tool for walking people through Loftwork's public work together: start from an idea (with a client or on your own), talk it through with Claude by voice or text, see it become a map of related dots, then read the case studies those dots lead to. See [docs/VISION.md](docs/VISION.md).
+
 An explorable 3D map of everything published on loftwork.com (projects, findings, events, news), organised by the part of society each piece touches.
 
 Open the live site at GitHub Pages. Each dot is a page on loftwork.com; click one to see its links, related work, and the people credited.
@@ -24,6 +26,10 @@ Press **▶ Ride** in the timeline bar (or the space bar) to float down the rive
 
 With a Claude key and **💬 Claude talks** on (the default), Claude replaces that line with one spoken-style sentence connecting the piece to the last few you passed (one request at a time, using a small, fast model; dropped if you have already moved on). **🔊 Speak** in the menu reads the lines aloud with the browser's own speech (off by default; Japanese lines in a Japanese voice).
 
+## Galaxy
+
+"Galaxy" (`?view=galaxy`) shows every piece as a star. Loftwork is a spiral galaxy with one arm per domain, and FabCafe is a small companion galaxy with one arm per city. The oldest work glows in the core and the newest sits on the rim. Zoom out to see it whole, or pick a domain to fly to its arm. Walk ▸ drifts from star to star.
+
 ## Mycelium
 
 "Mycelium" (`?view=mycelium`) is an alternate view of all the groupings: every domain, and FabCafe, is a fungal colony; pieces are nodes, hyphae grow between linked work and toward each colony's core, and a few long cords join colonies that share work. It grows in with the year slider. Picking a domain flies to its colony.
@@ -34,7 +40,7 @@ Tap the mic in the search bar and speak (hold it to switch 日本語 ⇄ English
 
 - **Ride:** “ride”, “stop”, “faster”, “slower” (乗って, 止まって, 速く, 遅く)
 - **Guide:** “tell me about this” (これは何), “what's it linked to” (何とつながってる)
-- **Places:** “FabCafe river”, “Loftwork river”, “river”, “mycelium” / “fungi” (菌糸), “forest”, “map”
+- **Places:** “FabCafe river”, “Loftwork river”, “river”, “mycelium” / “fungi” (菌糸), “galaxy” (銀河), “map”
 - **Time:** “show me 2016”, “year 2012”, “2015年”
 - **Search:** “search FabCafe”, “take me to the FabCafe pieces”
 - **Mood of the river:** “calmer”, “livelier”, “more stars”, “fewer stars”, “dusk”, “night”, or anything freer, like “a quiet misty morning”

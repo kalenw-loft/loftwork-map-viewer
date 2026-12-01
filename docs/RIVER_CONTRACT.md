@@ -1,5 +1,7 @@
 # Star river + Mycelium — module contract (v2)
 
+> Since the Dec 2026 sync from `loftwork-map`, a third view, `js/galaxy.js` (`GY` in state.js), follows the same pattern. The Loftwork forest and the Languages view were removed. See [VISION.md](VISION.md) for what the tool is for.
+
 The painterly splat river is replaced. Look: **fine points only** — tiny, crisp, additive
 star points like the original map (same palette: `S.D.groups[].color`, FabCafe `#D81C19` /
 `FAB_WHITE`, background `#07080c`). No big soft splats, no sky dome, no painted water.
