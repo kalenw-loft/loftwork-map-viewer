@@ -1,6 +1,6 @@
 // Search and the Japanese-only switch both decide which dots are on (aDim).
 import { S, $, el } from './state.js';
-import { refreshGlow, closeCard, loadThumbsInView } from './ui.js';
+import { refreshGlow, closeCard, syncWalk, loadThumbsInView } from './ui.js';
 
 export function applyFilter() {
   const { items, D } = S;
@@ -13,7 +13,10 @@ export function applyFilter() {
   S.geo.attributes.aDim.needsUpdate = true; refreshGlow(); loadThumbsInView();
   if (S.selected >= 0 && !dim[S.selected]) closeCard();
   const found = $('found'); found.replaceChildren();
-  if (q) found.append(el('span', null, `${n.toLocaleString()} match${n === 1 ? '' : 'es'}`));
+  if (q) {   // the count, and a Walk button that steps through the matches (also in presentation mode)
+    found.append(el('span', null, `${n.toLocaleString()} match${n === 1 ? '' : 'es'}`));
+    if (n) { const walk = el('button', 'walkBtn'); walk.title = 'Walk through the matches, heaviest first'; found.append(walk); syncWalk(); }
+  }
 }
 $('search').addEventListener('input', applyFilter);
 

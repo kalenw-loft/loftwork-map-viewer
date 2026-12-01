@@ -5,7 +5,7 @@ import { S, $, Y0, RV } from './state.js';
 import { setView, setYear, setRiverWhich, setRide, stepRideSpeed } from './ui.js';
 
 const VIEWS = { map: 'all', all: 'all', forest: 'loftwork', loftwork: 'loftwork', river: 'river', ocean: 'river', stars: 'river',
-  fabcafe: 'fabcafe', mycelium: 'mycelium', fungi: 'mycelium', 'fabcafe-river': 'fabcafe-river', 'loftwork-river': 'loftwork-river' };
+  fabcafe: 'fabcafe', mycelium: 'mycelium', fungi: 'mycelium', galaxy: 'galaxy', universe: 'galaxy', space: 'galaxy', 'fabcafe-river': 'fabcafe-river', 'loftwork-river': 'loftwork-river' };
 
 export function applyIdea(idea) {
   if (!idea || typeof idea !== 'object') return;

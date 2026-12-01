@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { S, $, yOf, Y0, TYPE_SIZE, FAB_WHITE, colorOf,
   pos, neighbours, groupLabels, cityLabels, baseLabels, byPerson, byClient } from './state.js';
 import { scene, pointMat, Segments, label } from './scene.js';
-import { buildPanel, pickGlow, setView, setYear, setPresent, buildRiver, buildMycelium } from './ui.js';
+import { buildPanel, pickGlow, setView, setYear, setPresent, buildRiver, buildMycelium, buildGalaxy } from './ui.js';
 import { applyFilter } from './search.js';
 
 export function build(data) {
@@ -95,12 +95,12 @@ export function build(data) {
   const ring = S.ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.72, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, side: THREE.DoubleSide }));
   ring.visible = false; ring.renderOrder = 6; scene.add(ring);
 
-  buildRiver(); buildMycelium(); buildPanel(); pickGlow(); setView('all', 0); applyFilter();
+  buildRiver(); buildMycelium(); buildGalaxy(); buildPanel(); pickGlow(); setView('all', 0); applyFilter();
   const yr = $('year'); yr.min = Y0; yr.max = maxYear; yr.value = maxYear; setYear(maxYear);
   $('sub').textContent = `${N.toLocaleString()} pieces of work · ${Y0}–${maxYear - 1} · updated ${data.generated}`;
   if (location.hash === '#present') setPresent(true);
   // Deep links: ?view=river | fabcafe-river | mycelium (also fabcafe; old forest / loftwork links go to the river). The river and the mycelium fly in once built.
   const view = { river: 'river', 'loftwork-river': 'loftwork-river', 'fabcafe-river': 'fabcafe-river', stars: 'river',
-    mycelium: 'mycelium', fungi: 'mycelium', forest: 'loftwork', loftwork: 'loftwork', fabcafe: 'fabcafe' }[new URLSearchParams(location.search).get('view')];
+    mycelium: 'mycelium', fungi: 'mycelium', galaxy: 'galaxy', universe: 'galaxy', space: 'galaxy', forest: 'loftwork', loftwork: 'loftwork', fabcafe: 'fabcafe' }[new URLSearchParams(location.search).get('view')];
   if (view) setView(view, 0);
 }

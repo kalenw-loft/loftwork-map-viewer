@@ -16,7 +16,7 @@ export const S = {
   D: null, items: null, N: 0, FAB: 0, maxYear: undefined, geo: null,   // set once the data loads
   ring: null, domainColors: null,
   baseOn: -1, selected: -1, focus: -1, yearNow: 2030,
-  mode: 'map',     // 'map' = the 3D overview, 'river' = the star river (river.js), 'mycelium' (mycelium.js)
+  mode: 'map',     // 'map' = the 3D overview, 'river' = the star river (river.js), 'mycelium' (mycelium.js), 'galaxy' (galaxy.js)
   river: 'loftwork',   // which star river: 'loftwork' | 'fabcafe'
   tween: null,     // camera flight in progress
   playing: null,   // timeline playback in progress
@@ -31,8 +31,10 @@ export const shown = (i) => S.items[i].f <= S.yearNow && typeOn[S.items[i].t] &&
 // main.js, so a failure there never breaks the map. X.m is the module once loaded, X.built once its build ran.
 export const RV = { m: null, built: false, ready: Promise.resolve(null) };
 export const MY = { m: null, built: false, ready: Promise.resolve(null) };
+export const GY = { m: null, built: false, ready: Promise.resolve(null) };   // the galaxy (js/galaxy.js)
 const rpos = () => (RV.built && RV.m.rpos) || [];
 const mpos = () => (MY.built && MY.m.mpos) || [];
+const gpos = () => (GY.built && GY.m.gpos) || [];
 const live = (i) => S.items[i].f <= S.yearNow && typeOn[S.items[i].t] && S.geo.attributes.aDim.array[i] > 0;
 // Only the river being shown counts: the Loftwork river, or the FabCafe one (FabCafe = d === S.FAB).
 export const onThisRiver = (i) => {
@@ -41,7 +43,8 @@ export const onThisRiver = (i) => {
 };
 export const inRiver = (i) => !!rpos()[i] && onThisRiver(i) && live(i);
 export const inMycelium = (i) => !!mpos()[i] && live(i);
-export const shownHere = (i) => S.mode === 'river' ? inRiver(i) : S.mode === 'mycelium' ? inMycelium(i) : shown(i);
-export const at = () => S.mode === 'river' ? rpos() : S.mode === 'mycelium' ? mpos() : pos;   // positions in the current mode
+export const inGalaxy = (i) => !!gpos()[i] && live(i);
+export const shownHere = (i) => S.mode === 'river' ? inRiver(i) : S.mode === 'mycelium' ? inMycelium(i) : S.mode === 'galaxy' ? inGalaxy(i) : shown(i);
+export const at = () => S.mode === 'river' ? rpos() : S.mode === 'mycelium' ? mpos() : S.mode === 'galaxy' ? gpos() : pos;   // positions in the current mode
 export const langCodes = (it) => ['JP', 'EN', 'TC'].filter((_, k) => (it.lg ?? 1) & (1 << k)).join('/');
 export const metaOf = (it) => [it.d === S.FAB ? `FabCafe ${S.D.cities[it.fc].en}` : S.D.groups[it.d].en, TYPE_ONE[it.t], it.y, langCodes(it), it.c].filter(Boolean).join(' · ');
