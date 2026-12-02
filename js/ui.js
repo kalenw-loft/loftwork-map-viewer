@@ -6,6 +6,8 @@ import { scene, camera, renderer, controls, U, Segments, fit, flyTo, setOffset }
 import { applyFilter } from './search.js';
 
 let hiLines = null, baseLines = null;
+// Extensions (constellation.js): cardHooks(i, body) add to the card, selectHooks(i) hear every piece opened.
+export const cardHooks = [], selectHooks = [];
 
 // ---------- the star river and the mycelium (js/river.js, js/mycelium.js, loaded lazily by main.js) ----------
 // Calls into them only once built; before that, or if one failed to load, they do nothing.
@@ -126,7 +128,7 @@ export function buildPanel() {
 $('weighted').addEventListener('change', (e) => { U.uWeight.value = e.target.checked ? 1 : 0; });
 
 // ---------- menu and presentation mode ----------
-// One floating button opens the menu (side panel + views). Open by default on a desktop, closed on a phone.
+// One floating button opens Views & filters. Open by default on a desktop, closed on a phone.
 const phone = () => innerWidth <= 760;
 export function setSide(open) {
   document.body.classList.toggle('side-open', open);
@@ -141,20 +143,26 @@ $('side').addEventListener('click', (e) => {
 });
 renderer.domElement.addEventListener('pointerdown', () => { if (phone()) setSide(false); });
 
-// The bottom of the screen stacks up: the timeline (or, on a phone in presentation mode, the
-// Loftwork / FabCafe switch), then the narration line when it has text. CSS reads their measured heights
-// (--dock-h, --stack) so the card and the narration never sit on top of them, at any size or zoom.
+// The bottom of the screen stacks up: the search bar (bottom left; on a phone full width), the timeline (bottom
+// right; on a phone above the search bar), then the narration line above the timeline when it has text.
+// CSS reads the measured heights (--master-h, --above-time, --stack) so the card and the narration never sit on
+// top of them, at any size or zoom. The search bar's results panel opens over the map and is not counted.
 function layoutVars() {
   const root = document.documentElement.style, H = innerHeight;
-  const docked = (id) => { const r = $(id).getBoundingClientRect(); return r.height && r.top > H / 2 ? r : null; };   // shown, at the bottom
-  let top = H, dock = 0;
-  for (const id of ['time', 'tabs']) { const r = docked(id); if (r) { top = Math.min(top, r.top); dock = Math.max(dock, r.height); } }
-  root.setProperty('--dock-h', dock + 'px');   // the narration sits on this, so measure it afterwards
+  const docked = (id) => { const e = $(id); if (!e) return null; const r = e.getBoundingClientRect(); return r.height && r.top > H / 2 ? r : null; };   // shown, at the bottom
+  let master = H;
+  for (const id of ['masterRow', 'found']) { const r = docked(id); if (r) master = Math.min(master, r.top); }
+  root.setProperty('--master-h', Math.max(0, H - master) + 'px');
+  const all = $('master')?.getBoundingClientRect(); root.setProperty('--master-full', (all?.height ? H - all.top : 0) + 'px');   // with its results open   // the timeline sits on this on a phone, so measure it first
+  let top = master;
+  const t = docked('time') || docked('tabs');
+  if (t) top = Math.min(top, t.top);
+  root.setProperty('--above-time', (t ? H - t.top : H - master) + 'px');
   const line = docked('narration'); if (line) top = Math.min(top, line.top);
   root.setProperty('--stack', Math.max(0, H - top) + 'px');
 }
 const ro = new ResizeObserver(layoutVars);
-for (const id of ['time', 'tabs', 'narration']) if ($(id)) ro.observe($(id));
+for (const id of ['time', 'tabs', 'narration', 'master', 'masterRow', 'found']) if ($(id)) ro.observe($(id));
 addEventListener('resize', layoutVars); layoutVars();
 
 // Presentation mode keeps only the search bar, the Loftwork / FabCafe switch and the card.
@@ -171,7 +179,7 @@ export function setPresent(on) {
   history.replaceState(null, '', on ? '#present' : location.pathname + location.search);
 }
 $('presentBtn').addEventListener('click', () => setPresent(!document.body.classList.contains('present')));
-addEventListener('hashchange', () => setPresent(location.hash === '#present'));
+addEventListener('hashchange', () => { if (!/^#trail[-=]/.test(location.hash)) setPresent(location.hash === '#present'); });   // #trail= is a shared trail (constellation.js)
 
 export function setFocus(g, fly = true) {
   const { D, FAB } = S;
@@ -405,6 +413,8 @@ export function select(i, fly) {
     body.append(box);
   }
   card.append(close, body); card.style.display = 'block'; card.scrollTop = 0;
+  for (const f of cardHooks) { try { f(i, body); } catch (e) { console.error('card hook failed:', e); } }
+  for (const f of selectHooks) { try { f(i); } catch (e) { console.error('select hook failed:', e); } }
   if (fly && S.mode === 'river') { river('ride', false); const [t, e] = RV.m.pieceView(i, camera.position, fit()); flyTo(t, e, 1800); }
   else if (fly && S.mode === 'galaxy') { const [t, e] = GY.m.pieceView(i, camera.position, fit()); flyTo(t, e, 1800); }
   else if (fly && S.mode === 'mycelium') { const [t, e] = MY.m.pieceView(i, camera.position, fit()); flyTo(t, e, 1800); }

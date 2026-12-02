@@ -64,9 +64,10 @@ const dustMat = (path) => new THREE.ShaderMaterial({
       float z = -mv.z;
       float tw = 1.0 - uTwinkle * 0.55 * (0.5 + 0.5 * sin(uTime * (1.3 + sd * 2.0) + sd * 91.0));
       float px = aData.z * 0.11 * uScale / max(z, 0.1);
-      gl_PointSize = clamp(px, 0.9 * uPR, 2.6 * uPR);
+      gl_PointSize = clamp(px, 0.9 * uPR, 2.0 * uPR);
       float edge = smoothstep(0.0, 0.03, u) * smoothstep(1.0, 0.97, u);
-      vA = 1.6 * sin(k * 3.14159) * tw * edge * fogK(z, 1.0) * smoothstep(0.6, 5.0, z)
+      vA = 0.75 * sin(k * 3.14159) * tw * edge   // quiet: the dust is the river's shape, the pieces are what you read
+         * fogK(z, 1.0) * smoothstep(0.6, 5.0, z)
          * clamp(px / (0.9 * uPR), 0.35, 1.0);                 // grains below a pixel get dimmer, not bigger
       vC = mix(aColor, aColor * 0.4 + uHue * 0.6, uHueK);
     }`,
@@ -79,7 +80,7 @@ const dustMat = (path) => new THREE.ShaderMaterial({
     }`,
 });
 
-// Pieces: crisp bright stars, a little bigger with weight, normal blending so colours stay true.
+// Pieces: crisp bright stars over the quiet dust, clearly bigger with weight, a soft halo, normal blending so colours stay true.
 const pieceMat = () => new THREE.ShaderMaterial({
   uniforms: UR, transparent: true, depthWrite: false,
   vertexShader: `
@@ -91,20 +92,20 @@ const pieceMat = () => new THREE.ShaderMaterial({
       vec4 mv = modelViewMatrix * vec4(position, 1.0);
       gl_Position = projectionMatrix * mv;
       float z = -mv.z, w = aData.x, lit = step(abs(aData.w - uLit), 0.5);
-      float px = (0.35 + 0.9 * w) * (1.0 + lit) * uScale / max(z, 0.1);
-      float cap = (3.2 + 3.5 * w + 6.0 * lit) * uPR;
-      gl_PointSize = aData.z * clamp(px, 2.2 * uPR, cap);
+      float px = (0.5 + 1.2 * w) * (1.0 + lit) * uScale / max(z, 0.1);
+      float cap = (5.0 + 7.0 * w + 6.0 * lit) * uPR;
+      gl_PointSize = aData.z * clamp(px, (3.0 + 1.6 * w) * uPR, cap);
       float tw = 1.0 - uTwinkle * 0.3 * (0.5 + 0.5 * sin(uTime * (0.9 + aData.y * 1.7) + aData.y * 57.0));
       vA = aData.z * tw * fogK(z, 0.75) * smoothstep(0.3, 2.0, z);
-      vCore = 0.32 + 0.1 * lit;
-      vC = mix(aColor, vec3(1.0), 0.12 + 0.5 * lit);
+      vCore = 0.4 + 0.08 * lit;
+      vC = mix(aColor, vec3(1.0), 0.18 + 0.5 * lit);
     }`,
   fragmentShader: `
     varying vec3 vC; varying float vA, vCore;
     void main() {
       float d = length(gl_PointCoord - 0.5) * 2.0;
       if (d > 1.0 || vA < 0.004) discard;
-      float core = smoothstep(vCore + 0.18, vCore, d), halo = (1.0 - d) * (1.0 - d) * 0.45;
+      float core = smoothstep(vCore + 0.18, vCore, d), halo = (1.0 - d) * (1.0 - d) * 0.6;
       gl_FragColor = vec4(mix(vC, vec3(1.0), core * 0.35), (core + halo) * vA);
     }`,
 });
@@ -142,7 +143,7 @@ const skyMat = new THREE.ShaderMaterial({
     void main() {
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       gl_PointSize = (0.9 + 1.1 * fract(aSeed * 13.7)) * uPR;
-      vA = (0.25 + 0.5 * fract(aSeed * 7.3)) * (1.0 - uTwinkle * 0.4 * (0.5 + 0.5 * sin(uTime * 1.7 + aSeed * 80.0)));
+      vA = 0.45 * (0.25 + 0.5 * fract(aSeed * 7.3)) * (1.0 - uTwinkle * 0.4 * (0.5 + 0.5 * sin(uTime * 1.7 + aSeed * 80.0)));
       vC = aColor;
     }`,
   fragmentShader: `

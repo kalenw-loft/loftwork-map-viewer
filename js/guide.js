@@ -6,7 +6,8 @@
 import { S, $, RV, TYPE_ONE, neighbours, byPerson, byClient, onThisRiver } from './state.js';
 import { select } from './ui.js';
 import { narrate, speech, speak } from './idea.js';
-import { askAbout, getKey } from './claude.js';
+import { askAbout, canAsk, viaRuntime } from './claude.js';
+import { ready, RT } from './runtime.js';
 
 const RECENT = 5;
 const SHOW_MS = 2500;       // onPass fires 2–3× a second: show at most one piece per window, the heaviest
@@ -82,7 +83,7 @@ const kindCounts = (threads) => threads.reduce((c, { kind }) => ((c[kind] = (c[k
 
 // One Claude line at a time; dropped if the rider has moved on by the time it arrives.
 function claudeLine(i, L, { force = false } = {}) {
-  if (!getKey() || (!talk && !force)) return false;
+  if (!canAsk() || (!talk && !force)) return false;
   if (inFlight) { if (!force) return false; inFlight.abort.abort(); }
   if (!force && performance.now() - lastAsk < CLAUDE_GAP_MS) return false;
   lastAsk = performance.now();
@@ -154,13 +155,16 @@ if (speakBtn) {
   if (!window.speechSynthesis) speakBtn.hidden = true;
   speakBtn.addEventListener('click', () => {
     speech.on = !speech.on; speakBtn.setAttribute('aria-pressed', String(speech.on));
-    if (!speech.on) window.speechSynthesis?.cancel(); else speak($('narration')?.textContent || 'Speaking.');
+    if (!speech.on) { window.speechSynthesis?.cancel(); RT.tts?.stop?.(); } else speak($('narration')?.textContent || 'Speaking.');
   });
 }
 talkBtn?.addEventListener('click', () => {
   talk = !talk; talkBtn.setAttribute('aria-pressed', String(talk));
   if (!talk && inFlight) { inFlight.abort.abort(); inFlight = null; }
-  narrate(talk ? (getKey() ? 'Claude will talk as you ride.' : 'Claude talks once you add a key (🔑).') : 'Only the data lines now.', { voice: false });
+  narrate(talk ? (canAsk() ? 'Claude will talk as you ride.' : 'Claude talks once you add a key (🔑).') : 'Only the data lines now.', { voice: false });
+});
+// In an Artifact every Claude line spends the viewer's own usage, so riding starts quiet until they turn talk on.
+ready.then(() => { if (viaRuntime() && talk) { talk = false; talkBtn?.setAttribute('aria-pressed', 'false'); }
 });
 
 // Hook into river.js once it is built (it loads lazily and may fail; then the guide just stays quiet).

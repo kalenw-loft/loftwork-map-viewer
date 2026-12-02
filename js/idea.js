@@ -47,10 +47,13 @@ export function applyIdea(idea) {
 
 // ---------- speech out (off by default; guide.js wires the 🔊 button) ----------
 export const speech = { on: false };
+import { RT } from './runtime.js';
 const isJa = (s) => /[぀-ヿ㐀-鿿]/.test(s);
 export function speak(text) {
+  if (!speech.on || !text) return;
+  if (RT.tts) { RT.tts.speak(text).catch(() => {}); return; }   // an Artifact: a Claude voice
   const synth = window.speechSynthesis;
-  if (!speech.on || !synth || !text) return;
+  if (!synth) return;
   try {
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text), lang = isJa(text) ? 'ja' : 'en';

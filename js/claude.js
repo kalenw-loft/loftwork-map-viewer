@@ -1,8 +1,10 @@
 // The river's dreamer and guide. Turns a wish ("ride", "make it dusk", "FabCafe river") into a scene change
 // { mood?, search?, year?, view?, river?, ride?, speed?, action?, say? } (see docs/RIVER_CONTRACT.md v2), and,
 // with askAbout(), writes the one spoken line that links a piece the rider passes to the ones before it.
-// Claude does it when the visitor has pasted a key; parseCommand() / localIdea() do it offline otherwise.
+// Claude does it through the Artifact runtime (the viewer's own Claude account, runtime.js) when the page is an
+// Artifact, or with a pasted API key elsewhere; parseCommand() / localIdea() do it offline otherwise.
 // Nothing here touches the DOM or other modules at import time, so the pure parts run under Node.
+import { RT } from './runtime.js';
 
 export const MODEL = 'claude-haiku-5-5';   // fast; switch to 'claude-sonnet-5-5' / 'claude-opus-5-5' for richer ideas
 const API = 'https://api.anthropic.com/v1/messages';
@@ -16,6 +18,9 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const jitter = (v, d, lo, hi) => +clamp(v + (Math.random() * 2 - 1) * d, lo, hi).toFixed(3);
 
 // ---------- the key (only in this browser's localStorage, only sent to api.anthropic.com) ----------
+// Claude can answer: through the Artifact runtime, or with a key. The runtime wins (an Artifact cannot reach the API).
+export const viaRuntime = () => !!RT.sample;
+export const canAsk = () => viaRuntime() || !!getKey();
 export function getKey() { try { return localStorage.getItem(KEY_STORE) || ''; } catch { return ''; } }
 function setKey(k) { try { k ? localStorage.setItem(KEY_STORE, k) : localStorage.removeItem(KEY_STORE); } catch { /* private mode */ } }
 
@@ -133,7 +138,7 @@ let toldOffline = false;
 function offline(text, ctx, why) {
   const r = localIdea(text, ctx);
   if (why) r.say = `${why} ${r.say}`;
-  else if (!toldOffline) { toldOffline = true; r.say = `${r.say} (Using offline ideas — add a Claude key for richer ones)`; }
+  else if (!toldOffline) { toldOffline = true; r.say = `${r.say} (Using offline ideas — ${viaRuntime() ? 'Claude could not answer' : 'add a Claude key for richer ones'})`; }
   return r;
 }
 
@@ -155,7 +160,31 @@ async function post(key, body, ms = TIMEOUT_MS, signal) {
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
 
+// Why a runtime call failed, as one short line for the narration ('' = say nothing).
+function runtimeWhy(e, ja) {
+  const c = e?.code;
+  if (c === 'cancelled') return '';
+  if (c === 'not_granted' || c === 'sampling_disabled') return ja ? 'このページでは Claude がオフです。' : 'Claude is off for this page.';
+  if (c === 'rate_limited') return ja ? 'Claude が混み合っています。少し待ってください。' : 'Claude is busy: try again in a moment.';
+  return ja ? '今は Claude に届きません。' : 'Claude could not answer.';
+}
+export const describeRuntimeError = runtimeWhy;
+
+const SHAPE_FIELDS = `mood {flow 0..2, twinkle 0..1, density 0..1, hue "#rrggbb", narration}, search (string), year (integer),
+view ("river" | "map" | "mycelium" | "galaxy"), river ("loftwork" | "fabcafe"), ride (boolean), say (one short line, max ~12 words)`;
+
 export async function askClaude(text, ctx = {}) {
+  if (viaRuntime()) {
+    try {
+      const r = await RT.sample.json(`${systemPrompt(ctx).replace('you answer by calling shape_world exactly once', 'you answer with one JSON object')}
+
+Reply with only one JSON object holding just the fields that should change, from: ${SHAPE_FIELDS}.
+
+The wish: ${text}`, { modelTier: 'quick', cache: false });
+      const out = sanitize(r, ctx);
+      return Object.keys(out).length ? out : offline(text, ctx, '');
+    } catch (e) { return offline(text, ctx, runtimeWhy(e, isJa(text))); }
+  }
   const key = getKey();
   if (!key) return offline(text, ctx);
   try {
@@ -182,7 +211,7 @@ export async function askClaude(text, ctx = {}) {
 // titles by kind ({ related, client, people, tags }). Resolves to the sentence, or null (no key, error, aborted).
 export async function askAbout(piece, recent = [], links = {}, { signal } = {}) {
   const key = getKey();
-  if (!key || !piece) return null;
+  if ((!key && !viaRuntime()) || !piece) return null;
   const ja = isJa(piece.title || '');
   const line = (p) => `${p.year ?? ''} · ${p.where ?? ''} — ${p.title ?? ''}${p.client ? ` (client: ${p.client})` : ''}`;
   const user = [
@@ -190,19 +219,19 @@ export async function askAbout(piece, recent = [], links = {}, { signal } = {}) 
     recent.length ? `Passed before (oldest first):\n${recent.map((p) => `- ${line(p)}`).join('\n')}` : 'Nothing passed before: this is the first piece.',
     `Linked work: ${Object.entries(links).filter(([, v]) => v?.count).map(([k, v]) => `${v.count} ${k}${v.titles?.length ? ` (e.g. ${v.titles.join('; ')})` : ''}`).join(' · ') || 'none'}`,
   ].join('\n\n');
-  try {
-    const res = await post(key, {
-      max_tokens: 400,
-      system: `You narrate a slow ride down a river of stars, where each star is a piece of Loftwork or FabCafe work and the river flows through time.
+  const system = `You narrate a slow ride down a river of stars, where each star is a piece of Loftwork or FabCafe work and the river flows through time.
 Reply with one spoken-style sentence, at most 60 words, no lists, no quotes, no preamble: say what this piece is and connect it to the earlier pieces or its links (shared client, people, theme, place, or how the work grew).
-Only use facts given here. Write in ${ja ? 'Japanese' : 'English'}.`,
-      messages: [{ role: 'user', content: user }],
-    }, 10000, signal);
+Only use facts given here. Write in ${ja ? 'Japanese' : 'English'}.`;
+  const tidy = (text) => { text = String(text || '').replace(/\s+/g, ' ').trim(); return text ? text.split(/\s+/).slice(0, 70).join(' ').slice(0, 320) : null; };
+  if (viaRuntime()) {
+    try { return tidy((await RT.sample(`${system}\n\n${user}`, { modelTier: 'quick', signal })).text); } catch { return null; }
+  }
+  try {
+    const res = await post(key, { max_tokens: 400, system, messages: [{ role: 'user', content: user }] }, 10000, signal);
     if (!res.ok) return null;
     const msg = await res.json();
     if (msg.stop_reason === 'refusal') return null;
-    const text = (msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(' ').replace(/\s+/g, ' ').trim();
-    return text ? text.split(/\s+/).slice(0, 70).join(' ').slice(0, 320) : null;
+    return tidy((msg.content || []).filter((b) => b.type === 'text').map((b) => b.text).join(' '));
   } catch { return null; }
 }
 
@@ -219,7 +248,7 @@ export async function worldContext() {
 // "Claude, give me an idea": a fresh mood for the star river, applied straight away.
 export async function surprise() {
   const ctx = await worldContext();
-  const r = getKey()
+  const r = canAsk()
     ? await askClaude('Surprise me: dream up a new, different mood for the star river. Keep the current year.', ctx)
     : offline('', ctx);
   const { applyIdea } = await import('./idea.js');
@@ -370,4 +399,87 @@ export function parseCommand(text, mood = {}) {
   for (const [re, hue, en, jp] of times) if (re.test(bare)) return { mood: { hue }, say: say(en, jp) };
 
   return null;
+}
+
+// ---------- idea sessions: a whole idea → the pieces of the archive that speak to it ----------
+// The browser pre-filters a compact candidate list (constellation.js candidates()); Claude may only pick from it,
+// so every piece it returns is a real page on loftwork.com. Resolves to { title, say, picks: [{ id, reason }] }
+// with ids from the candidate list, or null (no key, refused, error) so the caller falls back to keyword matching.
+const FIND_TOOL = {
+  name: 'find_cases',
+  description: 'Pick the pieces from the candidate list that are most useful precedents for the idea, each with a one-line reason.',
+  strict: true,
+  input_schema: {
+    type: 'object',
+    properties: {
+      title: { type: 'string', description: 'A short name for the idea (max ~6 words), in the visitor\'s language' },
+      say: { type: 'string', description: 'One short spoken line introducing the constellation (max ~20 words)' },
+      picks: {
+        type: 'array', description: '5 to 15 candidates, most useful first',
+        items: {
+          type: 'object',
+          properties: {
+            id: { type: 'integer', description: 'The candidate id, exactly as listed' },
+            reason: { type: 'string', description: 'One line (max ~20 words): why this piece matters for the idea' },
+          },
+          required: ['id', 'reason'], additionalProperties: false,
+        },
+      },
+    },
+    required: ['title', 'say', 'picks'], additionalProperties: false,
+  },
+};
+
+const findSystem = (ja) => `You help Loftwork and a client explore precedents for an idea in Loftwork's and FabCafe's public archive.
+You get the idea and a numbered list of candidate pieces (projects, findings, events, news) already shortlisted from the archive.
+Call find_cases once: pick 5 to 15 candidates that would be the most useful precedents to talk through, most useful first,
+favouring variety (different clients, years and angles) over near-duplicates. Pick only ids from the list; never invent pieces or facts.
+Each reason is one plain line saying what the piece offers this idea, using only the facts in its line. Titles may be Japanese.
+Some lines end with the team's verdicts from earlier searches ("team kept 2×", "team dismissed 1×", with the idea it was for): the team knows these cases,
+so favour pieces they kept for similar ideas and leave out ones they dismissed for similar ideas, unless the piece is clearly right for this one.
+Write title, say and reasons in ${ja ? 'Japanese' : 'English'}.`;
+
+export function sanitizeFind(r, ids) {
+  const ok = new Set(ids), seen = new Set(), picks = [];
+  for (const p of Array.isArray(r?.picks) ? r.picks : []) {
+    const id = Number(p?.id);
+    if (!Number.isInteger(id) || !ok.has(id) || seen.has(id)) continue;   // never an invented piece
+    seen.add(id);
+    picks.push({ id, reason: typeof p.reason === 'string' ? p.reason.replace(/\s+/g, ' ').trim().slice(0, 160) : '' });
+    if (picks.length >= 15) break;
+  }
+  const str = (s, n) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+  return { title: str(r?.title, 60), say: str(r?.say, 160), picks };
+}
+
+// candidates: [{ id, line }] where line = "year | where · type | title | client | tags".
+export async function findCases(idea, candidates, { signal } = {}) {
+  const key = getKey();
+  if ((!key && !viaRuntime()) || !candidates?.length) return null;
+  const ja = isJa(idea), ids = candidates.map((c) => c.id);
+  const list = `Idea: ${idea}\n\nCandidates (id | year | where · type | title | client | tags):\n${candidates.map((c) => `${c.id} | ${c.line}`).join('\n')}`;
+  if (viaRuntime()) {   // the Artifact runtime: one JSON answer, checked like the tool call below
+    const r = await RT.sample.json(`${findSystem(ja).replace('Call find_cases once:', 'Answer with one JSON object:')}
+
+${list}
+
+Reply with only JSON: {"title": string, "say": string, "picks": [{"id": number, "reason": string}, ...]}`, { modelTier: 'default', signal });
+    const out = sanitizeFind(r, ids);
+    return out.picks.length ? out : null;
+  }
+  try {
+    const res = await post(key, {
+      max_tokens: 4000,
+      system: findSystem(ja),
+      tools: [FIND_TOOL], tool_choice: { type: 'auto' },
+      messages: [{ role: 'user', content: `${list}\n\n(Answer by calling find_cases.)` }],
+    }, 25000, signal);
+    if (!res.ok) return null;
+    const msg = await res.json();
+    if (msg.stop_reason === 'refusal') return null;
+    const call = msg.content?.find((b) => b.type === 'tool_use' && b.name === 'find_cases');
+    if (!call) return null;
+    const out = sanitizeFind(call.input, candidates.map((c) => c.id));
+    return out.picks.length ? out : null;
+  } catch { return null; }
 }

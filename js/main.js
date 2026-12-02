@@ -20,6 +20,8 @@ GY.ready = import('./galaxy.js').then((m) => (GY.m = m)).catch((e) => {
   console.error('Galaxy view unavailable:', e); document.body.classList.add('no-galaxy'); return null;
 });
 import('./guide.js').catch((e) => console.error('Guide unavailable:', e));
+import('./labels.js').catch((e) => console.error('Star labels unavailable:', e));
+import('./constellation.js').catch((e) => { console.error('Idea sessions and the trail unavailable:', e); document.body.classList.add('no-ideas'); });
 import('./voice.js').catch((e) => { console.error('Voice unavailable:', e); $('mic').hidden = true; });
 
 const riding = () => { try { return !!(RV.built && RV.m.riding?.()); } catch { return false; } };
@@ -66,4 +68,4 @@ fetch('data/items.json', { cache: 'no-cache' }).then((r) => { if (!r.ok) throw n
     $('err').textContent = `Could not load the map (${e.message}). Run "python3 scripts/build_viewer.py" and open this page through a local server, not as a file.`;
   });
 
-window.__map = { S, scene, camera, controls, U, select, setView, setFocus, applyIdea, get river() { return RV.m; }, get mycelium() { return MY.m; }, get galaxy() { return GY.m; }, get items() { return S.items; }, glowing };   // for the console
+window.__map = { S, scene, camera, controls, U, select, setView, setFocus, applyIdea, get river() { return RV.m; }, get mycelium() { return MY.m; }, get galaxy() { return GY.m; }, get items() { return S.items; }, glowing };   // for the console (window.__constellation: idea sessions and the trail)

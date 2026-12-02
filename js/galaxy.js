@@ -8,7 +8,7 @@
 // Draw calls: dust, pieces, background stars, plus a label per arm.
 import * as THREE from 'three';
 import { S, typeOn, colorOf, TYPE_SIZE, Y0 } from './state.js';
-import { scene, U, pointMat, label } from './scene.js';
+import { scene, U, label } from './scene.js';
 
 export const GX = 4000;
 export const gpos = [];   // piece i: where its star sits (world space)
@@ -68,7 +68,7 @@ export function buildGalaxy() {
   nodeGeo = new THREE.BufferGeometry();
   for (const [name, arr, k] of [['position', NP, 3], ['aColor', NC, 3], ['aSize', NS, 1], ['aYear', NY, 1], ['aType', NT, 1],
     ['aGroup', NG, 1], ['aSeed', NR, 1], ['aGlow', NGl, 1], ['aDim', ND, 1], ['aWeight', NW, 1]]) nodeGeo.setAttribute(name, new THREE.BufferAttribute(arr, k));
-  const nodes = new THREE.Points(nodeGeo, pointMat); nodes.frustumCulled = false; nodes.renderOrder = 2; root.add(nodes);
+  const nodes = new THREE.Points(nodeGeo, starMat); nodes.frustumCulled = false; nodes.renderOrder = 2; root.add(nodes);
 
   // Dust: mostly along the arms (in the arm's colour, paler toward white), plus a bulge and a halo.
   // The main galaxy's dust lives in `spin` around the main centre; the companion's turns in its own group.
@@ -131,6 +131,35 @@ export function buildGalaxy() {
   recolorGalaxy(); refreshGalaxy();
 }
 
+// Pieces: the map's point shader, but every piece is at least a clear dot, sized by weight, with a bright core
+// and a soft halo so it reads against the dust from far out (the map keeps its own flat discs).
+const starMat = new THREE.ShaderMaterial({
+  uniforms: U, transparent: true, depthWrite: false,
+  vertexShader: `
+    attribute vec3 aColor; attribute float aSize, aYear, aType, aGroup, aSeed, aGlow, aDim, aWeight;
+    uniform float uYear, uTime, uScale, uFocus, uPR; uniform vec4 uTypes;
+    varying vec3 vC; varying float vA;
+    void main() {
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      float tm = aType < 0.5 ? uTypes.x : aType < 1.5 ? uTypes.y : aType < 2.5 ? uTypes.z : uTypes.w;
+      float on = step(aYear, uYear) * aDim * tm;
+      float foc = (uFocus < -0.5 || abs(aGroup - uFocus) < 0.5) ? 1.0 : 0.12;
+      float px = 1.1 * aSize * (0.6 + 1.4 * aWeight) * uScale / -mv.z;
+      gl_PointSize = on * clamp(px, (2.6 + 2.4 * aWeight) * uPR, (9.0 + 12.0 * aWeight) * uPR);
+      vC = mix(aColor, vec3(1.0), 0.12);
+      vA = on * foc * (0.7 + 0.3 * aWeight);
+    }`,
+  fragmentShader: `
+    varying vec3 vC; varying float vA;
+    void main() {
+      float d = length(gl_PointCoord - 0.5) * 2.0;
+      if (d > 1.0 || vA < 0.004) discard;
+      float core = smoothstep(0.55, 0.42, d), halo = (1.0 - d) * (1.0 - d) * 0.5;
+      gl_FragColor = vec4(mix(vC, vec3(1.0), core * 0.3), (core + halo) * vA);
+    }`,
+});
+
 const dustMat = new THREE.ShaderMaterial({
   uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   vertexShader: `
@@ -143,8 +172,9 @@ const dustMat = new THREE.ShaderMaterial({
       float px = (0.9 + aSeed) * uScale / -mv.z;
       float mn = 1.0 * uPR;
       float energy = clamp(px * px / (mn * mn), 0.25, 1.0);   // far, dense areas glow instead of burning out
-      gl_PointSize = clamp(px, mn, 3.0 * uPR);
-      vC = aColor * 0.55 * energy * (0.75 + 0.25 * sin(uTime * (0.6 + aSeed) + aSeed * 90.0));
+      gl_PointSize = clamp(px, mn, 2.2 * uPR);
+      vC = aColor * 0.3 * energy   // quiet dust: the arms keep their shape and colour, the pieces stand out
+         * (0.75 + 0.25 * sin(uTime * (0.6 + aSeed) + aSeed * 90.0));
     }`,
   fragmentShader: `
     varying vec3 vC;

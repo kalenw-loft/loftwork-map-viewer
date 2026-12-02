@@ -7,16 +7,19 @@
 <title>Loftwork Map</title>
 <style>
   :root {
+    color-scheme: dark;   /* one deliberate dark look: form controls and scrollbars follow it */
     --bg: #07080c; --panel: rgba(14, 16, 23, .82); --line: #232836;
     --text: #eceef3; --muted: #8b93a7; --fab: #D81C19;
     /* Edges that respect the notch and the home indicator (viewport-fit=cover). */
     --t: max(16px, calc(env(safe-area-inset-top) + 8px));    --b: max(16px, calc(env(safe-area-inset-bottom) + 8px));
     --l: max(16px, calc(env(safe-area-inset-left) + 8px));   --r: max(16px, calc(env(safe-area-inset-right) + 8px));
     --ui: 1;              /* panel scale: 1.2 from 1600 px wide, 1.5 from 2560 px */
-    --dock-h: 46px;       /* measured by ui.js: the timeline (or bottom tab switch) height */
+    --above-time: 62px;   /* measured by ui.js: from the bottom edge to the top of the timeline */
+    --master-h: 58px;     /* measured by ui.js: the search bar (and its match count) at the bottom */
     --stack: 62px;        /* measured by ui.js: everything docked at the bottom, from the bottom edge */
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; color: var(--text); overflow: hidden;
     background: radial-gradient(ellipse at 40% 45%, #10131d 0%, var(--bg) 70%);
     font: 13.5px/1.45 -apple-system, "Helvetica Neue", "Hiragino Sans", "Noto Sans JP", sans-serif; }
@@ -28,7 +31,6 @@
 
   /* One floating bar: menu button, search, mic. Everything else lives in the drawer it opens. */
   #bar { top: var(--t); left: var(--l); width: 300px; padding: 6px; border-radius: 14px; z-index: 3; }
-  #bar .line { display: flex; align-items: center; gap: 6px; }
   .icon { width: 44px; height: 44px; flex: none; border-radius: 10px; display: grid; place-items: center; text-align: center; }
   .icon:hover { background: rgba(255, 255, 255, .1); }
   .icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
@@ -126,18 +128,39 @@
     text-align: center; font-size: 14px; }
 
   /* The guide's corner of the menu: a slim text field for ideas and commands, and a few small toggles. */
-  #ideaInput { width: 100%; height: 36px; padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line);
-    background: rgba(0, 0, 0, .35); color: var(--text); font: inherit; font-size: 13.5px; }
-  #ideaInput::placeholder { color: var(--muted); }
   #guideBtns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   #guideBtns button { padding: 3px 9px; border-radius: 99px; font-size: 11.5px; border: 1px solid rgba(255, 255, 255, .22); }
   #guideBtns button:hover { background: rgba(255, 255, 255, .1); }
   #guideBtns button[aria-pressed="true"] { background: #fff; color: #111; }
   #claudeKey.set { border-color: #e9b44c; color: #e9b44c; }
+  /* Idea sessions and the trail (constellation.js). */
+  body.no-ideas #ideaGo, body.no-ideas #resultsBtn, body.no-ideas #results { display: none !important; }
+  #ideaGo[aria-busy="true"] { animation: pulse 1s ease-in-out infinite; }
+  .ideaHead { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .ideaHead b { font-size: 13.5px; overflow-wrap: anywhere; }
+  .ideaHead small { margin-left: auto; color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+  #ideaWalk[aria-pressed="true"] { background: #fff; color: #111; }
+  .plist { margin-top: 4px; }
+  .plist .piece { display: flex; gap: 7px; align-items: baseline; width: 100%; padding: 3px 0; font-size: 12px; color: #cfd3dd; }
+  .plist .piece:hover .t { color: #fff; text-decoration: underline; }
+  .plist .piece .dot { width: 7px; height: 7px; transform: translateY(-1px); }
+  .plist .piece .txt { display: flex; flex-direction: column; min-width: 0; }
+  .plist .piece .t { overflow-wrap: anywhere; }
+  .plist .piece .txt small { color: var(--muted); font-size: 11px; line-height: 1.35; }
+  .plist .piece .yr { margin-left: auto; padding-left: 6px; color: var(--muted); font-size: 11px; }
+  .plist .more, .hint { color: var(--muted); font-size: 11.5px; margin: 2px 0; }
+  #trailCount { letter-spacing: 0; text-transform: none; font-weight: 400; margin-left: 4px; }
+  #trailBtns { margin-top: 6px; }
+  #card .ideaNote { margin: 8px 0 4px; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .05); font-size: 12px; }
+  #card .ideaNote .head { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; letter-spacing: .04em; }
+  #card .ideaNote .head span { margin-right: auto; }
+  #card .ideaNote .head button { width: 28px; height: 24px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .25); text-align: center; color: var(--text); }
+  #card .ideaNote .head button:hover { background: rgba(255, 255, 255, .12); }
+  #card .ideaNote p { margin: 5px 0 0; color: #dfe2ea; line-height: 1.45; }
   #surprise[aria-busy="true"] { animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .35; } }
   /* One quiet line above the timeline: what the guide says (guide.js, idea.js and voice.js write it). */
-  #narration { position: fixed; left: 50%; bottom: calc(var(--b) + var(--dock-h) + 6px); transform: translateX(-50%) scale(var(--ui)); transform-origin: 50% 100%;
+  #narration { position: fixed; left: 50%; bottom: calc(var(--above-time) + 6px); transform: translateX(-50%) scale(var(--ui)); transform-origin: 50% 100%;
     width: min(560px, calc(100% - var(--l) - var(--r))); z-index: 3; text-align: center; pointer-events: none;
     text-shadow: 0 1px 6px rgba(0, 0, 0, .95), 0 0 2px rgba(0, 0, 0, .9); }
   /* Shown whenever it has text (voice.js and idea.js both write it); idea.js fades it in and, via .out, away. */
@@ -182,7 +205,8 @@
     #how summary { min-height: 44px; display: flex; align-items: center; }
     #rideCtl button { height: 44px; }
     #guideBtns button { min-height: 44px; padding: 0 12px; }
-    #ideaInput { height: 44px; font-size: 16px; }   /* 16 px: no iOS zoom on focus */
+    .plist .piece { min-height: 44px; align-items: center; }
+    #card .ideaNote .head button { width: 44px; height: 44px; font-size: 17px; }
   }
 
   /* Below ~1200 px the centred timeline and narration reach under the menu: the menu stops above them. */
@@ -210,7 +234,7 @@
   @media (max-height: 500px) and (pointer: coarse), (max-height: 500px) and (max-width: 960px) {
     :root { --t: max(8px, env(safe-area-inset-top)); --b: max(8px, env(safe-area-inset-bottom)); }
     #time { padding: 2px 12px 2px 6px; width: min(520px, calc(100% - var(--l) - var(--r))); }
-    #narration { bottom: calc(var(--b) + var(--dock-h) + 2px); width: min(520px, calc(100% - var(--l) - var(--r))); }
+    #narration { bottom: calc(var(--above-time) + 2px); width: min(520px, calc(100% - var(--l) - var(--r))); }
     #narration:not(:empty) { -webkit-line-clamp: 1; line-clamp: 1; padding: 2px 8px 0; }
     #side { max-height: calc(100% - var(--t) - 60px - var(--stack) - 8px); }
     #card { top: var(--t); bottom: auto; left: auto; right: var(--r); width: min(320px, 45%); max-height: calc(100% - var(--t) - var(--stack) - 8px); }
@@ -223,24 +247,110 @@
   #card { transform: scale(var(--ui)); transform-origin: 100% 0; }
   @media (min-width: 761px) { #tabs { transform: scale(var(--ui)); transform-origin: 100% 0; } }
   @media (min-width: 1600px) { #tip { font-size: 15px; max-width: 360px; } }
+
+  /* Names on the stars (labels.js): a few near, heavy pieces in the river, galaxy and mycelium; a card with
+     the picture when close. Under every panel; only the labels themselves take clicks. */
+  #plabels { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+  .plabel { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; flex-direction: column; max-width: 190px;
+    padding: 3px 8px 4px 9px; border-radius: 8px; border-left: 2px solid var(--c, #fff); background: rgba(7, 8, 12, .62);
+    color: var(--text); font-size: 11.5px; line-height: 1.3; text-align: left; transform-origin: 0 100%;
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); transition: opacity .3s ease; animation: fadein .4s ease; }
+  .plabel:hover { background: rgba(20, 22, 30, .9); z-index: 1; }
+  .plabel .t { overflow-wrap: anywhere; }
+  .plabel .y { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+  .plabel.idea { border-left-width: 3px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+  .plabel.seen .y::before { content: '✓ '; }
+  .plabel.card { width: 168px; max-width: none; padding: 0 0 5px; border-left: 0; border-top: 2px solid var(--c, #fff); overflow: hidden; }
+  .plabel.card img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 4px; background: #151924; }
+  .plabel.card .t, .plabel.card .y { padding: 0 8px; }
+  @media (min-width: 1600px) { .plabel { font-size: 13.5px; max-width: 240px; } .plabel .y { font-size: 12px; } .plabel.card { width: 210px; } }
+  @media (max-width: 760px) { .plabel { max-width: 150px; font-size: 11px; } .plabel.card { width: 132px; } }
+  @media (prefers-reduced-motion: reduce) { .plabel { animation: none; transition: none; } }
+
+  /* ---------- Layout: Views & filters at the top left; the master search bar at the bottom left, its
+     results (the idea's pieces, the trail) opening above it; the timeline at the bottom right. ---------- */
+  #bar { width: auto; padding: 4px; display: flex; }
+  #menuBtn { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 10px; font-weight: 600; font-size: 13px; }
+  #menuBtn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; flex: none; }
+  #menuBtn:hover { background: rgba(255, 255, 255, .1); }
+  #menuBtn[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
+  #side { top: calc(var(--t) + 60px * var(--ui)); max-height: calc((100% - var(--t) - 60px * var(--ui) - var(--master-full, 70px) - 12px) / var(--ui)); }
+
+  #master { left: var(--l); bottom: var(--b); width: 380px; padding: 6px; border-radius: 14px; z-index: 4;
+    display: flex; flex-direction: column; transform: scale(var(--ui)); transform-origin: 0 100%; }
+  #masterRow { display: flex; align-items: center; gap: 4px; }
+  #masterRow #search { flex: 1; min-width: 0; }
+  #ideaGo { font-size: 18px; }
+  #ideaGo[aria-busy="true"] { animation: pulse 1s ease-in-out infinite; }
+  #resultsBtn[aria-expanded="true"] { background: rgba(255, 255, 255, .14); }
+  #found { padding: 2px 8px 6px; }
+  #results { max-height: calc((100dvh - var(--t) - var(--b) - 150px * var(--ui)) / var(--ui)); overflow-y: auto; overscroll-behavior: contain;
+    padding: 4px 8px 8px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .rtabs { position: sticky; top: -4px; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 4px 0 8px; background: rgb(14, 16, 23); }
+  .rtabs button { padding: 5px 12px; border-radius: 99px; font-size: 12.5px; border: 1px solid rgba(255, 255, 255, .18); text-align: center; }
+  .rtabs button:hover { background: rgba(255, 255, 255, .1); }
+  .rtabs button[aria-selected="true"] { background: #fff; color: #111; }
+  .rtabs #trailCount { margin-left: 2px; opacity: .65; }
+  #resultsClose { margin-left: auto; width: 30px; padding: 5px 0 !important; border-color: transparent !important; color: var(--muted); }
+  #ideaBox .pills { margin: 6px 0 2px; }
+  #ideaTeach { margin: 6px 0 4px; }
+
+  /* A pick: keep / dismiss on the right; a dismissed one fades and leaves the constellation. */
+  .plist .pick { display: flex; align-items: flex-start; gap: 4px; border-top: 1px solid rgba(255, 255, 255, .06); padding-top: 2px; }
+  .plist .pick:first-child { border-top: 0; }
+  .plist .pick .piece { flex: 1; min-width: 0; }
+  .plist .pick.out .piece { opacity: .45; }
+  .plist .pick.out .piece .t { text-decoration: line-through; }
+  .verdict { display: flex; gap: 2px; flex: none; padding-top: 2px; }
+  .verdict button { width: 30px; height: 26px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .2); text-align: center; font-size: 12px; color: var(--muted); }
+  .verdict button:hover { background: rgba(255, 255, 255, .1); color: var(--text); }
+  .verdict button.keep[aria-pressed="true"] { background: #e9f6ea; border-color: #e9f6ea; color: #0b3d18; }
+  .verdict button.drop[aria-pressed="true"] { background: rgba(216, 28, 25, .85); border-color: transparent; color: #fff; }
+  .plist .team { color: var(--muted); font-size: 10.5px; }
+  #card .ideaNote .verdict { margin-top: 6px; }
+  #card .ideaNote .verdict button { width: auto; padding: 0 10px; }
+
+  #time { left: auto; right: var(--r); transform: scale(var(--ui)); transform-origin: 100% 100%;
+    width: min(520px, calc((100% - var(--l) - var(--r) - 16px) / var(--ui) - 380px)); }
+  #narration { left: auto; right: var(--r); bottom: calc(var(--above-time) + 6px); transform: scale(var(--ui)); transform-origin: 100% 100%;
+    width: min(520px, calc((100% - var(--l) - var(--r) - 16px) / var(--ui) - 380px)); }
+
+  @media (pointer: coarse), (max-width: 760px) {
+    .verdict button { width: 44px; height: 44px; font-size: 14px; }
+    .rtabs button { min-height: 44px; padding: 0 14px; }
+    #resultsClose { width: 44px; }
+  }
+  @media (max-width: 760px) {
+    #bar { right: auto; }
+    #menuBtn .lbl { font-size: 13px; }
+    #side { top: calc(var(--t) + 58px); max-height: calc(100% - var(--t) - 58px - var(--stack) - 16px); }
+    #master { left: var(--l); right: var(--r); width: auto; }
+    #results { max-height: calc(100dvh - var(--t) - var(--b) - 150px); }
+    #time { left: var(--l); right: var(--r); width: auto; bottom: calc(var(--master-h) + 8px); }
+    #narration { left: var(--l); right: var(--r); width: auto; }
+    #tabs, body.mode-river:not(.present) #tabs, body.present #tabs { top: var(--t); bottom: auto; right: var(--r); transform: none; }
+    #tabs button { padding: 0 12px; }
+    body.results-open #time, body.results-open #narration, body.results-open #card { display: none !important; }
+  }
+  @media (max-height: 500px) and (pointer: coarse), (max-height: 500px) and (max-width: 960px) {
+    #master { width: min(360px, 46%); right: auto; }
+    #time { left: auto; right: var(--r); bottom: var(--b); width: min(440px, calc(100% - var(--l) - var(--r) - min(360px, 46%) - 12px)); }
+    #narration { left: auto; right: var(--r); width: min(440px, calc(100% - var(--l) - var(--r) - min(360px, 46%) - 12px)); }
+    #results { max-height: calc(100dvh - var(--t) - var(--b) - 110px); }
+  }
 </style>
 </head>
 <body>
 <div id="bar" class="panel">
-  <div class="line">
-    <button id="menuBtn" class="icon" aria-label="Menu" aria-expanded="false" aria-controls="side" title="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-    <input id="search" type="search" placeholder="Search title, client or tag" autocomplete="off" aria-label="Search the map">
-    <button id="mic" class="icon" aria-pressed="false" aria-label="Speak: ride, search, a year, a view" title="Speak: ride, search, a year, a view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-  </div>
-  <div id="found" aria-live="polite"></div>
+  <button id="menuBtn" aria-label="Views and filters" aria-expanded="false" aria-controls="side" title="Views and filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="lbl">Views &amp; filters</span></button>
 </div>
 
-<div id="side" class="panel" aria-label="Menu">
+<div id="side" class="panel" aria-label="Views and filters">
   <h1>Loftwork Map</h1>
   <div id="sub">loading…</div>
-  <h2>View</h2>
+  <h2>Shape</h2>
   <div id="views" class="pills" role="toolbar" aria-label="Views">
-    <button data-view="all" aria-pressed="true">Everything</button>
+    <button data-view="all" aria-pressed="true">Map</button>
     <button data-view="fabcafe" aria-pressed="false">FabCafe</button>
     <button data-view="river" aria-pressed="false" title="A river of stars through time: ride it and hear how the work links up (Loftwork or FabCafe)">Star river</button>
     <button data-view="mycelium" aria-pressed="false" title="Every grouping as a fungal colony, with hyphae between linked work">Mycelium</button>
@@ -248,25 +358,24 @@
     <button class="walkBtn" aria-pressed="false" title="Autoplay: drift from piece to piece on its own (through the current search, base or domain, or else anywhere in this view)">Walk ▸</button>
   </div>
   <button id="presentBtn" aria-pressed="false" title="Hide everything except search and the Loftwork / FabCafe switch">Presentation mode</button>
-  <h2>Guide</h2>
-  <input id="ideaInput" type="text" enterkeyhint="go" autocomplete="off" placeholder="Type a command or an idea — “ride”, “2015”" aria-label="A command or an idea">
-  <div id="guideBtns">
-    <button id="surprise" title="A surprise mood for the star river">✨ Surprise</button>
-    <button id="speakBtn" aria-pressed="false" title="Read the guide's lines aloud">🔊 Speak</button>
-    <button id="talkBtn" aria-pressed="true" title="With a Claude key: Claude links each piece you pass to the ones before">💬 Claude talks</button>
-    <button id="claudeKey" title="Claude API key (stays in this browser)">🔑 Claude key</button>
-  </div>
-  <h2 title="Programmes and places Loftwork started that later work keeps building on">Bases</h2>
-  <div id="bases"></div>
   <h2>Society domains</h2>
   <div id="domains"></div>
   <div id="fab">
     <button class="row" id="fabRow" aria-pressed="false"></button>
     <div id="cities"></div>
   </div>
+  <h2 title="Programmes and places Loftwork started that later work keeps building on">Bases</h2>
+  <div id="bases"></div>
   <h2>Show</h2>
   <div id="types"></div>
   <label class="type" title="Trial: bigger and brighter = cited by more pages, grew sub-pages, more people credited, longer; translation adds a little"><input id="weighted" type="checkbox" checked><span>Size by weight <small style="color:var(--muted)">(trial)</small></span></label>
+  <h2>Guide</h2>
+  <div id="guideBtns">
+    <button id="surprise" title="A surprise mood for the star river">✨ Surprise</button>
+    <button id="speakBtn" aria-pressed="false" title="Read the guide's lines aloud">🔊 Speak</button>
+    <button id="talkBtn" aria-pressed="true" title="Claude links each piece you pass on a ride to the ones before">💬 Claude talks</button>
+    <button id="claudeKey" title="Claude API key (stays in this browser)">🔑 Claude key</button>
+  </div>
   <details id="how">
     <summary>How to read and move</summary>
     <p><b>Where a dot sits.</b> Each column is a society domain. It branches by Loftwork's own theme tags, and height is the year.</p>
@@ -276,11 +385,55 @@
     <p><b>Trackpad.</b> Two fingers sideways to orbit, up and down to move through the years, pinch to zoom. Click and drag also orbits; Shift + two fingers pans.</p>
     <p><b>Star river.</b> Every piece is a star in its domain's colour, oldest upstream, newest at the mouth. Press ▶ Ride (or space) to float down it: as you pass a piece its card opens, threads light up to the work it links to, and the guide says how. The Loftwork / FabCafe switch picks the river. Drag or scroll to take over.</p>
     <p><b>Galaxy.</b> Every piece as a star. Loftwork is a spiral galaxy with one arm per domain; FabCafe is the small companion galaxy, one arm per city. The oldest work glows in the core, the newest on the rim. Zoom all the way out to see it whole, or in to a single star. Press Walk ▸ to drift from star to star.</p>
+    <p><b>Names on the stars.</b> In the star river, the galaxy and the mycelium a few pieces carry their title and year: the nearest and weightiest, or the idea's pieces first. Come close and a piece with a picture shows it. Click a name to open the piece; ✓ marks pieces already on your trail.</p>
     <p><b>Mycelium.</b> Every grouping as a fungal colony: pieces are nodes, hyphae grow between linked work, and long cords join colonies that share work.</p>
+    <p><b>Ideas.</b> Describe a whole idea in the search bar at the bottom left, by voice or typing (“a community lab for a regional university”), and press Enter or 💡. The pieces that speak to it light up together as a constellation, with threads between them, in whichever view you are in; Walk the idea visits them one by one and says why each matters. With a Claude key Claude picks them from a shortlist of real pieces and gives a reason for each; without one they come from a keyword match.</p>
+    <p><b>Keep and dismiss.</b> Mark each piece Claude finds as worth keeping (✓) or not (✕). The whole team's verdicts are shared: later searches rank kept pieces higher and dismissed ones lower, and Claude is told about them when it picks.</p>
+    <p><b>Trail.</b> Every piece you open is added to the trail (the list button beside the search bar), with how it links to the one before. Copy or download it as a list of case-study links, or copy a share link that opens the same pieces on the map.</p>
+    <p><b>Search bar.</b> A few words filter the map as you type (a title, client or tag). A whole sentence is an idea: press Enter or 💡 to find cases for it. Commands work too: “ride”, “galaxy”, “2015”.</p>
     <p><b>Voice.</b> Tap the mic and say “ride”, “stop”, “faster”, “tell me about this”, “what's it linked to”, “FabCafe river”, “mycelium”, a year or a search (日本語 too: 乗って, 止まって, 菌糸). Hold it to switch language.</p>
     <p><b>Touch.</b> One finger looks around, two fingers walk (swipe up to go forward, sideways to step aside), pinch to zoom. Tap a dot or picture to open it.</p>
     <p><b>Mouse.</b> Scroll wheel zooms toward the cursor; drag to orbit. On a trackpad, hold ⌘ while scrolling to zoom the same way.</p>
   </details>
+</div>
+
+<div id="master" class="panel">
+  <div id="results" hidden>
+    <div class="rtabs" role="tablist" aria-label="Results">
+      <button id="tabIdea" role="tab" aria-selected="true" aria-controls="ideaPane">Idea</button>
+      <button id="tabTrail" role="tab" aria-selected="false" aria-controls="trailPane">Trail <span id="trailCount"></span></button>
+      <button id="resultsClose" aria-label="Hide the results" title="Hide the results">✕</button>
+    </div>
+    <div id="ideaPane" role="tabpanel">
+      <p id="ideaEmpty" class="hint">Describe an idea below (“a community lab for a regional university”) and press Enter or 💡. The pieces that speak to it light up here and on the map.</p>
+      <div id="ideaBox" hidden>
+        <div class="ideaHead"><b id="ideaTitle"></b><small id="ideaSource"></small></div>
+        <div class="pills">
+          <button id="ideaWalk" aria-pressed="false" title="Visit the idea's pieces one by one while the guide says why each matters">Walk the idea ▸</button>
+          <button id="ideaClear" title="Turn the constellation off and show everything again">Clear</button>
+        </div>
+        <p id="ideaTeach" class="hint">✓ keep or ✕ dismiss each piece: the team's verdicts shape the next searches.</p>
+        <div id="ideaList" class="plist"></div>
+      </div>
+    </div>
+    <div id="trailPane" role="tabpanel" hidden>
+      <p id="trailEmpty" class="hint">Pieces you open are collected here, to copy, download or share as a list of case studies.</p>
+      <div id="trailList" class="plist"></div>
+      <div id="trailBtns" class="pills" hidden>
+        <button id="trailCopy" title="Copy the trail as a list of case-study links">Copy</button>
+        <button id="trailDownload" title="Download the trail as a Markdown file">Download</button>
+        <button id="trailShare" title="Copy a link that opens these pieces on the map">Share link</button>
+        <button id="trailClear" title="Start a new trail">Clear</button>
+      </div>
+    </div>
+  </div>
+  <div id="found" aria-live="polite"></div>
+  <div id="masterRow">
+    <button id="mic" class="icon" aria-pressed="false" aria-label="Speak: an idea, a search or a command" title="Speak: an idea, a search or a command"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input id="search" type="search" enterkeyhint="search" autocomplete="off" placeholder="Search, or describe an idea…" aria-label="Search the map, or describe an idea to find cases for">
+    <button id="ideaGo" class="icon" aria-label="Find cases for this idea" title="Find cases for this idea">💡</button>
+    <button id="resultsBtn" class="icon" aria-expanded="false" aria-controls="results" aria-label="Idea and trail" title="Idea and trail"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg></button>
+  </div>
 </div>
 
 <div id="tabs" class="panel" role="toolbar" aria-label="Loftwork or FabCafe">
